@@ -1,6 +1,7 @@
 """Structural tests for workflows/patient_alert_triage.n8n.json (stdlib only)."""
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -43,6 +44,21 @@ class TestN8nWorkflow(unittest.TestCase):
 
     def test_s37_audit_log_node_exists(self) -> None:
         self.assertIn("S37 Audit Log", self.nodes_by_name)
+        self.assertIn("Build S37 Record", self.nodes_by_name)
+
+    def test_no_unguarded_unexecuted_node_item_references(self) -> None:
+        pattern = re.compile(r"\$\('([^']+)'\)\.item")
+        for name in ("Route to Manual Triage Queue (S54)", "S37 Audit Log"):
+            expr = self.nodes_by_name[name]["parameters"]["jsonBody"]
+            for match in pattern.finditer(expr):
+                ref_node = match.group(1)
+                if ref_node == "Patient Alert Webhook":
+                    continue
+                self.assertIn(
+                    f"$('{ref_node}').isExecuted",
+                    expr,
+                    f"{name} references $('{ref_node}').item without .isExecuted guard",
+                )
 
 
 if __name__ == "__main__":
