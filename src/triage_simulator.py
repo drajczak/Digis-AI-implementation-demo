@@ -1,7 +1,8 @@
 """Fail-closed patient alert triage simulator (Tier 3 PoC).
 
 Implements S54 kill-switch, S39 input contract validation, regex-based PII/PHI
-masking, deterministic vital-sign triage, and S37 audit record generation.
+masking (with Unicode name support), deterministic vital-sign triage, and S37
+audit record generation.
 """
 
 from __future__ import annotations
@@ -17,12 +18,20 @@ VITAL_BOUNDS: dict[str, tuple[float, float]] = {
     "systolic_bp_mmhg": (50.0, 260.0),
 }
 
+_UPPER = "A-ZÀ-ÖØ-ÞĀ-Ž"
+_LOWER = "a-zà-öø-ÿā-ž"
+
+# Order matters: [NATIONAL_ID] must run before [PHONE] so 11-digit IDs (e.g. PESEL)
+# are not misclassified as phone numbers.
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("[EMAIL]", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
-    ("[PHONE]", re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3}[\s-]?\d{3,4}(?!\d)")),
     ("[MRN]", re.compile(r"\bMRN[:\s#-]*[A-Z0-9-]{4,16}\b", re.IGNORECASE)),
     ("[NATIONAL_ID]", re.compile(r"\b(?:\d{3}-\d{2}-\d{4}|\d{11})\b")),
-    ("[PATIENT_NAME]", re.compile(r"(?<=Patient:\s)[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+")),
+    ("[PHONE]", re.compile(r"(?<!\d)(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3}[\s-]?\d{3,4}(?!\d)")),
+    (
+        "[PATIENT_NAME]",
+        re.compile(rf"(?<=Patient:\s)[{_UPPER}][{_LOWER}'-]+(?:\s+[{_UPPER}][{_LOWER}'-]+)+"),
+    ),
 )
 
 
@@ -57,7 +66,7 @@ def validate_s39_contract(payload: dict[str, Any]) -> tuple[bool, list[str]]:
         errors.append("missing_or_empty:patient_pseudo_id")
 
     region = payload.get("region_code")
-    if not isinstance(region, str) or len(region.strip()) != 2 or not region.isalpha():
+    if not isinstance(region, str) or len(region.strip()) != 2 or not region.strip().isalpha():
         errors.append("invalid:region_code")
 
     if not isinstance(payload.get("timestamp_utc"), str) or not payload["timestamp_utc"].strip():

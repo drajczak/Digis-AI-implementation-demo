@@ -1,6 +1,6 @@
 # Digis AI Implementation Demo — Multi-Region Patient Alert Triage (RPM)
 
-HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU AI Act / HIPAA Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
+HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU MDR / EU AI Act / HIPAA / GDPR Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
 
 Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution from client discovery to fail-closed production orchestration.
 
@@ -10,12 +10,12 @@ Prepared as a **Forward Deployment Strategist / Senior AI Implementation Special
 
 - **Business Problem:** A global Remote Patient Monitoring (RPM) platform processes `12,000 alerts/month` across 70+ countries (30% with non-English notes), spending `8.5 min/alert` (`1,700 h/month`) on manual translation, EHR cross-checks, and routing.
 - **Solution Architecture (3-Tier Protocol):**
-  - **Tier 1 (Foundation):** 12-Pillar Discovery (`01_discovery_and_audit.md`) + AS-IS & TO-BE BPMN 2.0 with `BPMNDI` (`02_process_as_is.bpmn`, `03_process_to_be.bpmn`).
-  - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas (`04_canvas_state.json`, 33 components `S11–S68` + `Autonomy Dial`), baseline metrics (`05_baseline_record.md`), and Governance Report (`06_governance_report.md`).
-  - **Tier 3 (PoC):** Fail-closed Python simulator (`src/triage_simulator.py`) + unit tests (`tests/test_triage_simulator.py`) + `n8n` workflow (`workflows/patient_alert_triage.n8n.json`).
+  - **Tier 1 (Foundation):** 12-Pillar Discovery ([01_discovery_and_audit.md](docs/blueprint/01_discovery_and_audit.md)) + AS-IS & TO-BE BPMN 2.0 with `BPMNDI` ([02_process_as_is.bpmn](docs/blueprint/02_process_as_is.bpmn), [03_process_to_be.bpmn](docs/blueprint/03_process_to_be.bpmn)).
+  - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas ([04_canvas_state.json](docs/blueprint/04_canvas_state.json), 33 components `S11–S68` + `Autonomy Dial`), baseline metrics ([05_baseline_record.md](docs/blueprint/05_baseline_record.md)), and Governance Report ([06_governance_report.md](docs/blueprint/06_governance_report.md)).
+  - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 10 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
 - **Measured Impact (McKinsey 5-Level ROI):**
-  - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert` at `85%` valid coverage).
-  - **Hard Cash Net Savings:** `10,325 EUR/month` (conservative `25%` overtime/agency conversion minus `1,150 EUR/month` OpEx) on `24,000 EUR` CapEx (`~2.3 months` payback).
+  - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert` at `85%` automated pre-triage coverage; `15%` routed to manual fallback via `S39`).
+  - **Estimated Net Savings (Capacity -> 25% Overtime/Agency Conversion):** `10,325 EUR/month` (`1,020 h × 45 EUR/h × 25% = 11,475 EUR` gross minus `1,150 EUR/month` OpEx) on `24,000 EUR` CapEx (`~2.3 months` payback). *Capacity recovered is not treated as direct cash.*
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
     S39 --> S39GW{"S39 Contract Valid?"}
     S39GW -->|"No (Missing/NaN)"| Fallback
     S39GW -->|"Yes"| LLM["AI Triage & Translation (VPC LLM)"]
-    LLM -->|"API Error"| Fallback
+    LLM -->|"API Error / Invalid JSON"| Fallback
     LLM --> HITL["Blocking HITL: Nurse Approve (PT15M SLA)"]
     HITL -->|"SLA Timeout 15m"| Dir["Clinical Director Escalation (S53, PT10M)"]
     HITL -->|"Approved"| EHR["Write EHR & S37 Audit Log"]
@@ -38,12 +38,28 @@ flowchart TD
 
 ---
 
+## 6S Governance Map (`S11–S68` Summary)
+
+Full 33-field specification is stored in [docs/blueprint/04_canvas_state.json](docs/blueprint/04_canvas_state.json):
+
+| Layer | Key Controls |
+|---|---|
+| **S1 Source (`S11–S14`)** | Pre-triage & translation only; nurses retain clinical judgment; weekly 10% blind spot-checks prevent skill atrophy. |
+| **S2 Success (`S21–S25`)** | `8.5 -> 2.5 min/alert` AHT, `1,020 h/mo` nurse capacity recovered, `10,325 EUR/mo` est. net savings. |
+| **S3 Safety (`S31–S3A`)** | Named owner (`S31`), zero EHR writes without HITL (`S32`), fail-closed `S39` vitals/timestamp contract, `S37` log aligned with ISO/IEC 42001. |
+| **S4 Steering (`S41–S42`)** | `human_in_the_loop` autonomy; clear split between Nurse (`45 EUR/h`) and Clinical Director (`110 EUR/h`). |
+| **S5 Switch (`S51–S54`)** | `PAUSE` default state; `PT15M` HITL SLA -> `PT10M` Clinical Director escalation (`S53`); `ai_enabled=false` kill-switch (`S54`). |
+| **S6 Sharpen (`S61–S68`)** | Weekly 50-case audit, `S34/S62` JSON/PII assertions, drift alert if nurse approval `< 82%` or latency `> 8s`. |
+
+---
+
 ## How to Import / Configure
 
-### 1. Run Python Fail-Closed Simulator & Tests
+### 1. Run Python Fail-Closed Simulator & Tests (CI Verified)
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+GitHub Actions CI (`.github/workflows/ci.yml`) runs all unit tests and JSON schema syntax checks on every push.
 
 ### 2. Import n8n Workflow (`workflows/patient_alert_triage.n8n.json`)
 1. Open your self-hosted `n8n` instance -> **Workflows** -> **Import from File** -> select `workflows/patient_alert_triage.n8n.json`.
@@ -52,18 +68,20 @@ python3 -m unittest discover -s tests -v
    - `VPC_LLM_TRIAGE_ENDPOINT`
    - `TRIAGE_NURSE_EMAIL`
    - `EHR_AUDIT_ENDPOINT`
+   - `CLINICAL_DIRECTOR_ESCALATION_ENDPOINT`
    - `MANUAL_QUEUE_ENDPOINT`
+   - `DEAD_LETTER_PAGERDUTY_ENDPOINT`
 
-### 3. Validate Blueprint Integrity
-All `01`–`06` artifacts and BPMN 2.0 XML files pass the deterministic `validate_canvas.py` gate (`5 DR` + `9 CC` checks) and an isolated Phase 3.5 Red-Team audit.
+### 3. Blueprint Verification (`5 DR` + `9 CC`)
+The `01`–`06` artifacts and BPMN 2.0 XML files were validated externally via the `ai-implementation-blueprint` skill's `validate_canvas.py` linter (`5 DR + 9 CC` checks, `0 errors`) and an internal AI Red-Team subagent audit (`R1–R6`, `0 blockers`).
 
 ---
 
 ## Known Limitations
 
-- **Regex PII/PHI Masking (PoC Scope):** `src/triage_simulator.py` and the `n8n` Code node redact structured patterns (emails, phones, MRNs, 11-digit/SSN IDs, and `Patient: <Name>` prefixes). Production deployment requires a regional clinical NER model (e.g., Presidio/spaCy in VPC) for unstructured free-text names and addresses.
-- **Simulated External Endpoints:** EHR commit, VPC LLM inference, and PagerDuty escalation endpoints are parameterized via environment variables for safe local testing without live PHI.
-- **EU AI Act Classification:** Classified as `High-Risk` (medical triage support); production rollout requires a formal AI Impact Assessment and clinical validation prior to the 2 August 2026 enforcement date.
+- **Regex PII/PHI Masking (PoC Scope):** `src/triage_simulator.py` and the `n8n` Code node redact structured patterns (emails, MRNs, 11-digit/SSN IDs, phones, and `Patient: <Name>` prefixes with Unicode support). Production deployment requires a regional clinical NER model (e.g., Presidio/spaCy in VPC) for unstructured free-text names and addresses.
+- **Simulated External Endpoints:** EHR commit, VPC LLM inference, Clinical Director escalation, and PagerDuty endpoints are parameterized via environment variables for safe local testing without live PHI.
+- **EU MDR & EU AI Act Scope:** Clinical triage software in RPM is treated as **High-Risk** (EU MDR Regulation 2017/745 Class IIa+ intersecting with EU AI Act Art. 6(1), original enforcement target **2 August 2027**, subject to any Digital Omnibus updates). HIPAA applies to US patient cohorts; GDPR applies to EU cohorts.
 
 ---
 

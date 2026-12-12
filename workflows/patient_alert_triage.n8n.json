@@ -12,7 +12,7 @@
       "name": "Patient Alert Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [100, 300]
+      "position": [80, 300]
     },
     {
       "parameters": {
@@ -41,17 +41,17 @@
       "name": "Kill-Switch ai_enabled (S54)",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [340, 300]
+      "position": [320, 300]
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || {};\nconst vitals = body.vitals || {};\nconst hr = Number(vitals.heart_rate_bpm);\nconst spo2 = Number(vitals.spo2_pct);\nconst sbp = Number(vitals.systolic_bp_mmhg);\nconst valid = Boolean(body.patient_pseudo_id && body.region_code && Number.isFinite(hr) && Number.isFinite(spo2) && Number.isFinite(sbp) && spo2 >= 40 && spo2 <= 100);\nlet note = String(body.note || '');\nnote = note.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL]');\nnote = note.replace(/\\bMRN[:\\s#-]*[A-Z0-9-]{4,16}\\b/gi, '[MRN]');\nreturn [{ json: { ...body, masked_note: note, s39_valid: valid } }];"
+        "jsCode": "const body = $input.first().json.body || {};\nconst vitals = (body.vitals && typeof body.vitals === 'object') ? body.vitals : {};\nconst isNum = (v) => typeof v === 'number' && Number.isFinite(v);\nconst hr = vitals.heart_rate_bpm;\nconst spo2 = vitals.spo2_pct;\nconst sbp = vitals.systolic_bp_mmhg;\nconst regionOk = typeof body.region_code === 'string' && /^[A-Za-z]{2}$/.test(body.region_code.trim());\nconst tsOk = typeof body.timestamp_utc === 'string' && body.timestamp_utc.trim().length > 0;\nconst pidOk = typeof body.patient_pseudo_id === 'string' && body.patient_pseudo_id.trim().length > 0;\nconst vitalsOk = isNum(hr) && hr >= 20 && hr <= 250 && isNum(spo2) && spo2 >= 40 && spo2 <= 100 && isNum(sbp) && sbp >= 50 && sbp <= 260;\nconst valid = pidOk && regionOk && tsOk && vitalsOk;\nlet note = String(body.note || '');\n// Order matters: NATIONAL_ID before PHONE so 11-digit IDs are not mislabeled as PHONE\nnote = note.replace(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, '[EMAIL]');\nnote = note.replace(/\\bMRN[:\\s#-]*[A-Z0-9-]{4,16}\\b/gi, '[MRN]');\nnote = note.replace(/\\b(?:\\d{3}-\\d{2}-\\d{4}|\\d{11})\\b/g, '[NATIONAL_ID]');\nnote = note.replace(/(?<!\\d)(?:\\+?\\d{1,3}[\\s-]?)?(?:\\(?\\d{2,4}\\)?[\\s-]?)\\d{3}[\\s-]?\\d{3,4}(?!\\d)/g, '[PHONE]');\nnote = note.replace(/(?<=Patient:\\s)\\p{Lu}[\\p{L}'-]+(?:\\s+\\p{Lu}[\\p{L}'-]+)+/gu, '[PATIENT_NAME]');\nreturn [{ json: { alert_id: body.alert_id || 'unknown', patient_pseudo_id: body.patient_pseudo_id || null, region_code: body.region_code || null, timestamp_utc: body.timestamp_utc || null, vitals, masked_note: note, s39_valid: valid } }];"
       },
       "id": "node-s39-mask",
       "name": "Mask PII & Validate S39",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [580, 220]
+      "position": [560, 220]
     },
     {
       "parameters": {
@@ -80,7 +80,7 @@
       "name": "S39 Contract Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [820, 220]
+      "position": [800, 220]
     },
     {
       "parameters": {
@@ -88,7 +88,7 @@
         "url": "={{ $env.VPC_LLM_TRIAGE_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ patient_pseudo_id: $json.patient_pseudo_id, region_code: $json.region_code, vitals: $json.vitals, masked_note: $json.masked_note }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $json.alert_id, patient_pseudo_id: $json.patient_pseudo_id, region_code: $json.region_code, vitals: $json.vitals, masked_note: $json.masked_note }) }}",
         "options": {
           "timeout": 8000
         }
@@ -97,15 +97,54 @@
       "name": "VPC LLM Triage Draft",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1060, 140],
+      "position": [1040, 140],
       "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst allowed = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);\nlet parsed = raw;\nif (typeof raw.output === 'string') {\n  try { parsed = JSON.parse(raw.output); } catch { parsed = {}; }\n}\nconst severity = String(parsed.severity || '').toUpperCase();\nconst summary = String(parsed.summary_en || parsed.summary || '');\nconst hasEmailLeak = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/.test(summary);\nconst valid = allowed.has(severity) && summary.trim().length > 0 && !hasEmailLeak;\nreturn [{ json: { llm_valid: valid, severity, summary_en: summary, triage_draft: parsed } }];"
+      },
+      "id": "node-s34-validate",
+      "name": "Validate LLM Output (S34/S62)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1280, 140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-llm-valid",
+              "leftValue": "={{ $json.llm_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-llm-valid-if",
+      "name": "LLM Output Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1520, 140]
     },
     {
       "parameters": {
         "operation": "sendAndWait",
         "sendTo": "={{ $env.TRIAGE_NURSE_EMAIL }}",
-        "subject": "=[HITL Approval Required - PT15M SLA] Alert {{ $json.alert_id }}",
-        "message": "=Review masked triage draft for {{ $json.patient_pseudo_id }}. Approve to commit to EHR or Reject for manual rework.",
+        "subject": "=[HITL Approval Required - PT15M SLA] Alert {{ $('Mask PII & Validate S39').item.json.alert_id }} ({{ $json.severity }})",
+        "message": "=Patient: {{ $('Mask PII & Validate S39').item.json.patient_pseudo_id }} ({{ $('Mask PII & Validate S39').item.json.region_code }})\nProposed Severity: {{ $json.severity }}\nAI Summary: {{ $json.summary_en }}\nMasked Note: {{ $('Mask PII & Validate S39').item.json.masked_note }}\n\nApprove to commit to EHR or Reject for manual rework.",
         "options": {
           "limitWaitTime": {
             "values": {
@@ -119,7 +158,65 @@
       "name": "Nurse HITL Send-and-Wait (15m)",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
-      "position": [1320, 140]
+      "position": [1760, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-hitl-approved",
+              "leftValue": "={{ $json.data && $json.data.approved === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-hitl-decision",
+      "name": "HITL Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2000, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-hitl-rejected",
+              "leftValue": "={{ $json.data && $json.data.approved === false }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-hitl-reject-vs-timeout",
+      "name": "Rejected vs SLA Timeout?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2240, 220]
     },
     {
       "parameters": {
@@ -127,14 +224,30 @@
         "url": "={{ $env.EHR_AUDIT_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $json.alert_id, status: 'EHR_COMMITTED', s37_logged: true }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Mask PII & Validate S39').item.json.alert_id, patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, status: 'EHR_COMMITTED', hitl_decision: 'APPROVED', s37_logged: true }) }}",
         "options": {}
       },
       "id": "node-ehr-commit",
       "name": "Commit EHR & S37 Audit Log",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1580, 100],
+      "position": [2240, 40],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICAL_DIRECTOR_ESCALATION_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Mask PII & Validate S39').item.json.alert_id, patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, route: 'CLINICAL_DIRECTOR_ESCALATION_S53', sla_minutes: 10, reason: 'PT15M_HITL_TIMEOUT' }) }}",
+        "options": {}
+      },
+      "id": "node-director-escalation",
+      "name": "Escalate to Clinical Director (S53)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2500, 280],
       "onError": "continueErrorOutput"
     },
     {
@@ -143,27 +256,42 @@
         "url": "={{ $env.MANUAL_QUEUE_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $json.body ? $json.body.alert_id : $json.alert_id, route: 'MANUAL_FALLBACK', state: 'PAUSE' }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $json.body ? $json.body.alert_id : ($('Mask PII & Validate S39').item ? $('Mask PII & Validate S39').item.json.alert_id : 'unknown'), route: 'MANUAL_FALLBACK', state: 'PAUSE' }) }}",
         "options": {}
       },
       "id": "node-manual-fallback",
       "name": "Route to Manual Triage Queue (S54)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1060, 460],
+      "position": [1520, 480],
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "content": "## Tier 3 RPM Triage PoC\n1. Auth Webhook ($json.body.*)\n2. S54 Kill-Switch & S39 Fail-Closed\n3. Blocking HITL (PT15M SLA)",
-        "height": 140,
-        "width": 320
+        "method": "POST",
+        "url": "={{ $env.DEAD_LETTER_PAGERDUTY_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', event: 'MANUAL_QUEUE_DELIVERY_FAILED', alert_id: $json.body ? $json.body.alert_id : 'unknown' }) }}",
+        "options": {}
+      },
+      "id": "node-dead-letter",
+      "name": "Dead-Letter PagerDuty Alert (S32)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 560]
+    },
+    {
+      "parameters": {
+        "content": "## Tier 3 RPM Triage PoC\n1. Auth Webhook ($json.body.*)\n2. S54 Kill-Switch & S39 Fail-Closed\n3. S34/S62 LLM JSON Validation\n4. Blocking HITL + S53 SLA Escalation",
+        "height": 150,
+        "width": 340
       },
       "id": "note-overview",
       "name": "Sticky Note Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [80, 40]
+      "position": [60, 40]
     }
   ],
   "connections": {
@@ -191,13 +319,54 @@
     },
     "VPC LLM Triage Draft": {
       "main": [
+        [{ "node": "Validate LLM Output (S34/S62)", "type": "main", "index": 0 }],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Validate LLM Output (S34/S62)": {
+      "main": [
+        [{ "node": "LLM Output Valid?", "type": "main", "index": 0 }]
+      ]
+    },
+    "LLM Output Valid?": {
+      "main": [
         [{ "node": "Nurse HITL Send-and-Wait (15m)", "type": "main", "index": 0 }],
         [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
       ]
     },
     "Nurse HITL Send-and-Wait (15m)": {
       "main": [
-        [{ "node": "Commit EHR & S37 Audit Log", "type": "main", "index": 0 }]
+        [{ "node": "HITL Approved?", "type": "main", "index": 0 }]
+      ]
+    },
+    "HITL Approved?": {
+      "main": [
+        [{ "node": "Commit EHR & S37 Audit Log", "type": "main", "index": 0 }],
+        [{ "node": "Rejected vs SLA Timeout?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Rejected vs SLA Timeout?": {
+      "main": [
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }],
+        [{ "node": "Escalate to Clinical Director (S53)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Commit EHR & S37 Audit Log": {
+      "main": [
+        [],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Escalate to Clinical Director (S53)": {
+      "main": [
+        [],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route to Manual Triage Queue (S54)": {
+      "main": [
+        [],
+        [{ "node": "Dead-Letter PagerDuty Alert (S32)", "type": "main", "index": 0 }]
       ]
     }
   },
