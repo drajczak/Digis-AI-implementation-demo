@@ -1,0 +1,79 @@
+{
+  "metadata": {
+    "workflow_name": "Multi-Region Patient Alert Triage & Clinical Escalation (RPM)",
+    "named_owner": "Dominik Rajczak (AI Implementation Lead) & On-Call Clinical Director",
+    "industry": "HealthTech / Remote Patient Monitoring (RPM)",
+    "deployment_stage": "new design",
+    "complexity": "hybrid team",
+    "layer_order_mode": "safety-first"
+  },
+  "discovery": {
+    "eu_ai_act_risk": "high",
+    "impact_feasibility_quadrant": "strategic_bet",
+    "pillars_summary": {
+      "monthly_volume_alerts": 12000,
+      "valid_coverage_pct": 85,
+      "as_is_handling_min": 8.5,
+      "to_be_handling_min": 2.5,
+      "capacity_recovered_hours_per_month": 1020,
+      "hard_cash_net_savings_eur_per_month": 10325,
+      "capex_eur": 24000,
+      "opex_eur_per_month": 1150,
+      "payback_months": 2.3,
+      "nurse_rate_eur_h": 45,
+      "director_rate_eur_h": 110
+    }
+  },
+  "bpmn": {
+    "as_is_file": "02_process_as_is.bpmn",
+    "to_be_file": "03_process_to_be.bpmn"
+  },
+  "layers_6s": {
+    "S1_source": {
+      "S11_intent": "Pre-triage, mask PII/PHI, translate non-English patient notes, and draft clinical severity routing for human nurse approval; autonomous diagnosis or EHR writes without HITL are out of scope.",
+      "S12_core_value": "Clinical judgment on ambiguous symptoms, patient empathy during follow-up calls, and accountability for final triage disposition.",
+      "S13_human_team": "Triage Nurses shift from repetitive translation and copy-pasting to high-value clinical verification and complex patient care across 70+ countries.",
+      "S14_atrophy_risks": "Risk of over-reliance on AI severity labels; mitigated via weekly blind spot-checks (10% sample) where nurses score raw vitals before viewing AI output."
+    },
+    "S2_success": {
+      "S21_outcome": "Accurate, English-standardized clinical triage drafts delivered to the Triage Nurse queue with zero unmasked PII/PHI in LLM prompts.",
+      "S22_audience": "Primary: Triage Nurse (approves/rejects EHR write within 15 min SLA). Secondary: On-Call Clinical Director (handles SLA timeouts and critical escalations).",
+      "S23_context": "Global RPM platform processing 12,000 alerts/month (30% non-English); speed matters, but patient safety and HIPAA/GDPR/EU AI Act compliance override throughput.",
+      "S24_quality_bar": "Good: SpO2=88%, HR=124 bpm -> CRITICAL draft with masked [PATIENT_ID], English summary, and urgent HITL prompt. Bad: Missing SpO2 passed to LLM or unmasked patient name sent to model.",
+      "S25_business_target": "Reduce nurse handling time from 8.5 min/alert to 2.5 min/alert (>= 70% reduction), recovering 1,020 h/month capacity and achieving 10,325 EUR/month net hard cash savings after 2.3 months payback."
+    },
+    "S3_safety": {
+      "S31_named_owner": "Dominik Rajczak (Technical & Blueprint Owner) and On-Call Clinical Director (Clinical Safety Owner)",
+      "S32_constraints": "NEVER write to EHR without blocking HITL approval; NEVER send unmasked names, phones, emails, national IDs, or addresses to LLM; NEVER silently drop an alert on SLA timeout.",
+      "S33_safety_bar": ">= 99.5% schema validity on S39 gate, 0% unmasked regex-covered PII/PHI patterns in LLM payloads, and 100% blocking HITL enforcement before EHR write.",
+      "S34_validation_checklist": "1. Verify ai_enabled == true; 2. Verify required vitals are numeric and non-NaN; 3. Verify PII/PHI masker ran and stripped covered tokens; 4. Validate JSON severity enum (LOW|MEDIUM|HIGH|CRITICAL).",
+      "S35_explainability": "Every triage draft stores input vital thresholds, masked note snippet, model version, prompt hash, and nurse approval/override decision for clinical audit.",
+      "S36_tech_vs_human_gate": "Technical gates: S39 input schema validator, regex/NER PII masker, JSON output parser, and PT15M SLA timer. Human gates: Triage Nurse Send-and-Wait approval and Clinical Director escalation.",
+      "S37_decision_log": "Append-only JSONL/DB decision log storing alert_id, timestamp_utc, S39_status, pii_redacted_count, ai_severity, hitl_decision, and actor_id — aligned with ISO/IEC 42001 accountability principles.",
+      "S38_access_scope": "Least privilege: Triage Agent has read-only access to masked alert payload; EHR write token is scoped exclusively to the post-HITL commit service.",
+      "S39_input_contract": "Requires patient_pseudo_id, ISO region_code, numeric non-NaN vitals (heart_rate_bpm 20-250, spo2_pct 40-100, systolic_bp_mmhg 50-260), and timestamp_utc. Missing, NaN, or out-of-range fields fail closed (PAUSE) to Manual Triage Queue.",
+      "S3A_retirement_criteria": "Retire or rebuild if nurse override rate exceeds 20% over 14 days, PII masker misses >= 1 covered token in audit, or SLA breach rate exceeds 5%."
+    },
+    "S4_steering": {
+      "S41_decision_rights": "AI Agent: PII-masked translation and severity draft only. Triage Nurse (HITL-1): Approve/reject EHR commit and routine routing. Clinical Director: Final authority on PT15M SLA timeouts and critical overrides.",
+      "S42_dependencies": "Upstream: Wearable/RPM webhook gateway and regional EHR vitals API. Downstream: EHR clinical notes API, PagerDuty/SMS escalation channel, and S37 audit store.",
+      "autonomy_level": "human_in_the_loop"
+    },
+    "S5_switch": {
+      "S51_exception_table": "1. ai_enabled=false -> Manual Queue (SLA 15 min, Triage Nurse); 2. S39 missing/NaN vital -> Manual Queue (SLA 15 min, Triage Nurse); 3. HITL no response in 15 min (PT15M) -> Escalate to Clinical Director (SLA 10 min); 4. LLM API error/timeout -> Fallback to Manual Queue (SLA 15 min, Triage Nurse).",
+      "S52_default_state": "PAUSE",
+      "S53_secondary_escalation": "On PT15M (15 min) HITL timeout, boundaryEvent routes alert to Lane_Clinical_Director (On-Call Clinical Director, 10 min / PT10M SLA) with PagerDuty/SMS alert; never treated as rejection.",
+      "S54_manual_fallback": "Setting ai_enabled = false bypasses LLM and S39 AI enrichment, routing incoming webhooks directly to the Manual Triage Queue with raw payload."
+    },
+    "S6_sharpen": {
+      "S61_spot_check": "Weekly clinical audit of 50 randomly sampled alerts (including 10% blind reviews) by Clinical Safety Lead.",
+      "S62_automated_validation": "Pre-delivery Python/n8n assertions verify strict JSON output, valid severity enum, and zero residual regex PII/PHI tokens before HITL dispatch.",
+      "S63_expert_review": "100% of CRITICAL alerts, pediatric/obstetric flags, and nurse-rejected AI drafts are flagged in the S37 audit log for mandatory asynchronous Clinical Director review (while PT15M SLA timeouts escalate synchronously).",
+      "S64_post_incident": "Every nurse override or S39 anomaly is logged in a weekly post-incident brief to update masking rules and prompt/schema specs (Solve for N, Not for 1).",
+      "S65_drift_monitor": "Baseline nurse approval rate >= 88%, S39 pass rate >= 85%, latency <= 4 s. Alert triggers if approval drops below 82% or latency exceeds 8 s over a 24h window.",
+      "S66_human_layer_index": "Monthly survey and blind-triage accuracy score verifying nurses maintain independent clinical assessment proficiency.",
+      "S67_governance_metrics": "Track 5 metrics weekly: total volume (12,000/mo target), S39/LLM error rate (< 15% fallback), SLA escalation rate (< 2%), nurse override rate (< 12%), and Human Layer blind-score (>= 95%).",
+      "S68_business_indicator": "Monthly check confirming nurse handling time <= 2.5 min/alert and net hard cash savings >= 10,325 EUR/month."
+    }
+  }
+}

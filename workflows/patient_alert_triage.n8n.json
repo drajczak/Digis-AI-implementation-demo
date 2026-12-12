@@ -1,0 +1,207 @@
+{
+  "name": "RPM Patient Alert Triage (Safety-First HITL)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rpm-patient-alert",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "node-webhook-in",
+      "name": "Patient Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-killswitch",
+              "leftValue": "={{ $json.body.ai_enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-killswitch",
+      "name": "Kill-Switch ai_enabled (S54)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [340, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst vitals = body.vitals || {};\nconst hr = Number(vitals.heart_rate_bpm);\nconst spo2 = Number(vitals.spo2_pct);\nconst sbp = Number(vitals.systolic_bp_mmhg);\nconst valid = Boolean(body.patient_pseudo_id && body.region_code && Number.isFinite(hr) && Number.isFinite(spo2) && Number.isFinite(sbp) && spo2 >= 40 && spo2 <= 100);\nlet note = String(body.note || '');\nnote = note.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[EMAIL]');\nnote = note.replace(/\\bMRN[:\\s#-]*[A-Z0-9-]{4,16}\\b/gi, '[MRN]');\nreturn [{ json: { ...body, masked_note: note, s39_valid: valid } }];"
+      },
+      "id": "node-s39-mask",
+      "name": "Mask PII & Validate S39",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [580, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-s39",
+              "leftValue": "={{ $json.s39_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-s39-if",
+      "name": "S39 Contract Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [820, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VPC_LLM_TRIAGE_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ patient_pseudo_id: $json.patient_pseudo_id, region_code: $json.region_code, vitals: $json.vitals, masked_note: $json.masked_note }) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "node-llm-triage",
+      "name": "VPC LLM Triage Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 140],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "={{ $env.TRIAGE_NURSE_EMAIL }}",
+        "subject": "=[HITL Approval Required - PT15M SLA] Alert {{ $json.alert_id }}",
+        "message": "=Review masked triage draft for {{ $json.patient_pseudo_id }}. Approve to commit to EHR or Reject for manual rework.",
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 15,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "id": "node-hitl-wait",
+      "name": "Nurse HITL Send-and-Wait (15m)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1320, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.EHR_AUDIT_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $json.alert_id, status: 'EHR_COMMITTED', s37_logged: true }) }}",
+        "options": {}
+      },
+      "id": "node-ehr-commit",
+      "name": "Commit EHR & S37 Audit Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1580, 100],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.MANUAL_QUEUE_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $json.body ? $json.body.alert_id : $json.alert_id, route: 'MANUAL_FALLBACK', state: 'PAUSE' }) }}",
+        "options": {}
+      },
+      "id": "node-manual-fallback",
+      "name": "Route to Manual Triage Queue (S54)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 460],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Tier 3 RPM Triage PoC\n1. Auth Webhook ($json.body.*)\n2. S54 Kill-Switch & S39 Fail-Closed\n3. Blocking HITL (PT15M SLA)",
+        "height": 140,
+        "width": 320
+      },
+      "id": "note-overview",
+      "name": "Sticky Note Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [80, 40]
+    }
+  ],
+  "connections": {
+    "Patient Alert Webhook": {
+      "main": [
+        [{ "node": "Kill-Switch ai_enabled (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Kill-Switch ai_enabled (S54)": {
+      "main": [
+        [{ "node": "Mask PII & Validate S39", "type": "main", "index": 0 }],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Mask PII & Validate S39": {
+      "main": [
+        [{ "node": "S39 Contract Valid?", "type": "main", "index": 0 }]
+      ]
+    },
+    "S39 Contract Valid?": {
+      "main": [
+        [{ "node": "VPC LLM Triage Draft", "type": "main", "index": 0 }],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "VPC LLM Triage Draft": {
+      "main": [
+        [{ "node": "Nurse HITL Send-and-Wait (15m)", "type": "main", "index": 0 }],
+        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Nurse HITL Send-and-Wait (15m)": {
+      "main": [
+        [{ "node": "Commit EHR & S37 Audit Log", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

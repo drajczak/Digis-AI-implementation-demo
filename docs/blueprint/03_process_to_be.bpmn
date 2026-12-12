@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_TO_BE"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_TO_BE">
+    <bpmn:participant id="Participant_RPM_TOBE" name="HealthTech RPM AI Triage (TO-BE)" processRef="Process_TO_BE" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_TO_BE" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_TOBE">
+      <bpmn:lane id="Lane_Triage_Nurse" name="Triage Nurse (HITL-1)">
+        <bpmn:flowNodeRef>Task_Manual_Fallback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_HITL_Approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_SLA_15m</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_HITL_Decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Manual_Fallback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Rejected_Rework</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Clinical_Director" name="Clinical Director (Escalation S53)">
+        <bpmn:flowNodeRef>Task_Director_Escalation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Escalated</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_AI_Agent" name="AI Triage Agent">
+        <bpmn:flowNodeRef>Task_LLM_Triage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Boundary_LLM_Error</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Systems_EHR" name="Systems &amp; Guardrails (Webhook / PII / EHR)">
+        <bpmn:flowNodeRef>Start_TOBE</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_KillSwitch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_S39_Mask_Validate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_S39_Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Write_EHR_Log</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_EHR_Committed</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_TOBE" name="Patient Alert Webhook" />
+    <bpmn:exclusiveGateway id="Gateway_KillSwitch" name="ai_enabled == true? (S54)" />
+    <bpmn:serviceTask id="Task_S39_Mask_Validate" name="Mask PII/PHI &amp; Validate S39 Contract" />
+    <bpmn:exclusiveGateway id="Gateway_S39_Valid" name="S39 Contract Valid?" />
+    <bpmn:serviceTask id="Task_LLM_Triage" name="Translate &amp; Classify Severity (VPC LLM)" />
+    <bpmn:boundaryEvent id="Boundary_LLM_Error" name="LLM API Error" attachedToRef="Task_LLM_Triage">
+      <bpmn:errorEventDefinition id="ErrorDef_LLM" />
+    </bpmn:boundaryEvent>
+
+    <bpmn:userTask id="Task_Manual_Fallback" name="Handle in Manual Triage Queue (S54)" />
+    <bpmn:endEvent id="End_Manual_Fallback" name="Handled Manually (Fail-Closed)" />
+
+    <bpmn:userTask id="Task_HITL_Approve" name="Review &amp; Approve Triage (Send-and-Wait)" />
+    <bpmn:boundaryEvent id="Boundary_SLA_15m" name="SLA Timeout 15m (S53)" attachedToRef="Task_HITL_Approve">
+      <bpmn:timerEventDefinition id="TimerDef_SLA_15m">
+        <bpmn:timeDuration>PT15M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="Gateway_HITL_Decision" name="Nurse Approved?" />
+    <bpmn:endEvent id="End_Rejected_Rework" name="Returned for Manual Rework" />
+
+    <bpmn:userTask id="Task_Director_Escalation" name="Clinical Director SLA Escalation (PT10M)" />
+    <bpmn:endEvent id="End_Escalated" name="Escalated &amp; Logged (S53)" />
+
+    <bpmn:serviceTask id="Task_Write_EHR_Log" name="Write EHR &amp; S37 Audit Log" />
+    <bpmn:endEvent id="End_EHR_Committed" name="Triage Committed to EHR" />
+
+    <bpmn:sequenceFlow id="Flow_TOBE_1" sourceRef="Start_TOBE" targetRef="Gateway_KillSwitch" />
+    <bpmn:sequenceFlow id="Flow_TOBE_2" name="Yes (ai_enabled=true)" sourceRef="Gateway_KillSwitch" targetRef="Task_S39_Mask_Validate" />
+    <bpmn:sequenceFlow id="Flow_TOBE_3" name="No (S54 Kill-Switch)" sourceRef="Gateway_KillSwitch" targetRef="Task_Manual_Fallback" />
+    <bpmn:sequenceFlow id="Flow_TOBE_4" sourceRef="Task_S39_Mask_Validate" targetRef="Gateway_S39_Valid" />
+    <bpmn:sequenceFlow id="Flow_TOBE_5" name="Yes (Valid)" sourceRef="Gateway_S39_Valid" targetRef="Task_LLM_Triage" />
+    <bpmn:sequenceFlow id="Flow_TOBE_6" name="No (Missing/NaN)" sourceRef="Gateway_S39_Valid" targetRef="Task_Manual_Fallback" />
+    <bpmn:sequenceFlow id="Flow_TOBE_7" sourceRef="Boundary_LLM_Error" targetRef="Task_Manual_Fallback" />
+    <bpmn:sequenceFlow id="Flow_TOBE_8" sourceRef="Task_Manual_Fallback" targetRef="End_Manual_Fallback" />
+    <bpmn:sequenceFlow id="Flow_TOBE_9" sourceRef="Task_LLM_Triage" targetRef="Task_HITL_Approve" />
+    <bpmn:sequenceFlow id="Flow_TOBE_10" sourceRef="Task_HITL_Approve" targetRef="Gateway_HITL_Decision" />
+    <bpmn:sequenceFlow id="Flow_TOBE_11" name="Approved" sourceRef="Gateway_HITL_Decision" targetRef="Task_Write_EHR_Log" />
+    <bpmn:sequenceFlow id="Flow_TOBE_12" name="Rejected" sourceRef="Gateway_HITL_Decision" targetRef="End_Rejected_Rework" />
+    <bpmn:sequenceFlow id="Flow_TOBE_13" sourceRef="Boundary_SLA_15m" targetRef="Task_Director_Escalation" />
+    <bpmn:sequenceFlow id="Flow_TOBE_14" sourceRef="Task_Director_Escalation" targetRef="End_Escalated" />
+    <bpmn:sequenceFlow id="Flow_TOBE_15" sourceRef="Task_Write_EHR_Log" targetRef="End_EHR_Committed" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_TO_BE">
+    <bpmndi:BPMNPlane id="BPMNPlane_TO_BE" bpmnElement="Collaboration_TO_BE">
+      <bpmndi:BPMNShape id="Shape_Pool_TOBE" bpmnElement="Participant_RPM_TOBE" isHorizontal="true">
+        <dc:Bounds x="80" y="40" width="1260" height="680" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Nurse_TOBE" bpmnElement="Lane_Triage_Nurse" isHorizontal="true">
+        <dc:Bounds x="110" y="40" width="1230" height="170" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Dir_TOBE" bpmnElement="Lane_Clinical_Director" isHorizontal="true">
+        <dc:Bounds x="110" y="210" width="1230" height="140" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Agent_TOBE" bpmnElement="Lane_AI_Agent" isHorizontal="true">
+        <dc:Bounds x="110" y="350" width="1230" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Sys_TOBE" bpmnElement="Lane_Systems_EHR" isHorizontal="true">
+        <dc:Bounds x="110" y="500" width="1230" height="220" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Start_TOBE" bpmnElement="Start_TOBE">
+        <dc:Bounds x="150" y="592" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_Kill" bpmnElement="Gateway_KillSwitch" isMarkerVisible="true">
+        <dc:Bounds x="235" y="585" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_S39" bpmnElement="Task_S39_Mask_Validate">
+        <dc:Bounds x="340" y="570" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_S39" bpmnElement="Gateway_S39_Valid" isMarkerVisible="true">
+        <dc:Bounds x="535" y="585" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_LLM" bpmnElement="Task_LLM_Triage">
+        <dc:Bounds x="500" y="385" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Bound_LLM" bpmnElement="Boundary_LLM_Error">
+        <dc:Bounds x="557" y="367" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Fallback" bpmnElement="Task_Manual_Fallback">
+        <dc:Bounds x="200" y="85" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Fallback" bpmnElement="End_Manual_Fallback">
+        <dc:Bounds x="400" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_HITL" bpmnElement="Task_HITL_Approve">
+        <dc:Bounds x="680" y="85" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Bound_SLA" bpmnElement="Boundary_SLA_15m">
+        <dc:Bounds x="742" y="147" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_GW_HITL" bpmnElement="Gateway_HITL_Decision" isMarkerVisible="true">
+        <dc:Bounds x="895" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Reject" bpmnElement="End_Rejected_Rework">
+        <dc:Bounds x="1020" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Dir" bpmnElement="Task_Director_Escalation">
+        <dc:Bounds x="700" y="240" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Esc" bpmnElement="End_Escalated">
+        <dc:Bounds x="920" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_EHR" bpmnElement="Task_Write_EHR_Log">
+        <dc:Bounds x="1000" y="570" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_EHR" bpmnElement="End_EHR_Committed">
+        <dc:Bounds x="1220" y="592" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_TOBE_1" bpmnElement="Flow_TOBE_1">
+        <di:waypoint x="186" y="610" />
+        <di:waypoint x="235" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_2" bpmnElement="Flow_TOBE_2">
+        <di:waypoint x="285" y="610" />
+        <di:waypoint x="340" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_3" bpmnElement="Flow_TOBE_3">
+        <di:waypoint x="260" y="585" />
+        <di:waypoint x="260" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_4" bpmnElement="Flow_TOBE_4">
+        <di:waypoint x="490" y="610" />
+        <di:waypoint x="535" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_5" bpmnElement="Flow_TOBE_5">
+        <di:waypoint x="560" y="585" />
+        <di:waypoint x="560" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_6" bpmnElement="Flow_TOBE_6">
+        <di:waypoint x="560" y="635" />
+        <di:waypoint x="560" y="680" />
+        <di:waypoint x="140" y="680" />
+        <di:waypoint x="140" y="125" />
+        <di:waypoint x="200" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_7" bpmnElement="Flow_TOBE_7">
+        <di:waypoint x="575" y="367" />
+        <di:waypoint x="575" y="125" />
+        <di:waypoint x="350" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_8" bpmnElement="Flow_TOBE_8">
+        <di:waypoint x="350" y="125" />
+        <di:waypoint x="400" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_9" bpmnElement="Flow_TOBE_9">
+        <di:waypoint x="650" y="425" />
+        <di:waypoint x="760" y="425" />
+        <di:waypoint x="760" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_10" bpmnElement="Flow_TOBE_10">
+        <di:waypoint x="840" y="125" />
+        <di:waypoint x="895" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_11" bpmnElement="Flow_TOBE_11">
+        <di:waypoint x="920" y="150" />
+        <di:waypoint x="920" y="610" />
+        <di:waypoint x="1000" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_12" bpmnElement="Flow_TOBE_12">
+        <di:waypoint x="945" y="125" />
+        <di:waypoint x="1020" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_13" bpmnElement="Flow_TOBE_13">
+        <di:waypoint x="760" y="183" />
+        <di:waypoint x="760" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_14" bpmnElement="Flow_TOBE_14">
+        <di:waypoint x="860" y="280" />
+        <di:waypoint x="920" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_TOBE_15" bpmnElement="Flow_TOBE_15">
+        <di:waypoint x="1160" y="610" />
+        <di:waypoint x="1220" y="610" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
