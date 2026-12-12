@@ -25,7 +25,7 @@
           "conditions": [
             {
               "id": "cond-killswitch",
-              "leftValue": "={{ $json.body.ai_enabled }}",
+              "leftValue": "={{ $json.body?.ai_enabled === true }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -144,7 +144,14 @@
         "operation": "sendAndWait",
         "sendTo": "={{ $env.TRIAGE_NURSE_EMAIL }}",
         "subject": "=[HITL Approval Required - PT15M SLA] Alert {{ $('Mask PII & Validate S39').item.json.alert_id }} ({{ $json.severity }})",
-        "message": "=Patient: {{ $('Mask PII & Validate S39').item.json.patient_pseudo_id }} ({{ $('Mask PII & Validate S39').item.json.region_code }})\nProposed Severity: {{ $json.severity }}\nAI Summary: {{ $json.summary_en }}\nMasked Note: {{ $('Mask PII & Validate S39').item.json.masked_note }}\n\nApprove to commit to EHR or Reject for manual rework.",
+        "message": "=Patient: {{ $('Mask PII & Validate S39').item.json.patient_pseudo_id }} ({{ $('Mask PII & Validate S39').item.json.region_code }})\nProposed Severity: {{ $json.severity }}\nAI Summary: {{ $json.summary_en }}\nMasked Note: {{ $('Mask PII & Validate S39').item.json.masked_note }}\n\nApprove to commit to EHR or Decline for manual rework.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Decline"
+          }
+        },
         "options": {
           "limitWaitTime": {
             "values": {
@@ -171,7 +178,7 @@
           "conditions": [
             {
               "id": "cond-hitl-approved",
-              "leftValue": "={{ $json.data && $json.data.approved === true }}",
+              "leftValue": "={{ $json.data?.approved === true }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -200,7 +207,7 @@
           "conditions": [
             {
               "id": "cond-hitl-rejected",
-              "leftValue": "={{ $json.data && $json.data.approved === false }}",
+              "leftValue": "={{ $json.data?.approved === false }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
