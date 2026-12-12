@@ -13,7 +13,7 @@ Prepared as a **Forward Deployment Strategist / Senior AI Implementation Special
   - **Tier 1 (Foundation):** 12-Pillar Discovery ([01_discovery_and_audit.md](docs/blueprint/01_discovery_and_audit.md)) + AS-IS & TO-BE BPMN 2.0 with `BPMNDI` ([02_process_as_is.bpmn](docs/blueprint/02_process_as_is.bpmn), [03_process_to_be.bpmn](docs/blueprint/03_process_to_be.bpmn)).
   - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas ([04_canvas_state.json](docs/blueprint/04_canvas_state.json), 33 components `S11–S68` + `Autonomy Dial`), baseline metrics ([05_baseline_record.md](docs/blueprint/05_baseline_record.md)), and Governance Report ([06_governance_report.md](docs/blueprint/06_governance_report.md)).
   - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 20 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py), [tests/test_n8n_workflow.py](tests/test_n8n_workflow.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
-- **Measured Impact (McKinsey 5-Level ROI):**
+- **Target / Estimated Impact (McKinsey 5-Level ROI):**
   - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert`, `-70%` on AI-handled alerts; `-60%` overall from `1,700 h` to `~680 h` at `85%` valid `S39` coverage).
   - **Estimated Net Savings (Capacity -> 25% Overtime/Agency Conversion):** `10,325 EUR/month` (`1,020 h × 45 EUR/h × 25% = 11,475 EUR` gross minus `1,150 EUR/month` OpEx) on `24,000 EUR` CapEx (`~2.3 months` payback). Conservative sensitivity (`85% × 88%` nurse acceptance): `~898 h/month`, `~8,950 EUR/month` est. net savings, `~2.7 months` payback. *Capacity recovered is not treated as direct cash.*
 
@@ -71,7 +71,7 @@ python3 -m unittest discover -s tests -v
 GitHub Actions CI (`.github/workflows/ci.yml`) runs all 20 unit tests (12 simulator tests + 8 n8n workflow structure tests) and JSON syntax checks on every push.
 
 ### 2. Import n8n Workflow (`workflows/patient_alert_triage.n8n.json`)
-1. Open your self-hosted `n8n` instance -> **Workflows** -> **Import from File** -> select `workflows/patient_alert_triage.n8n.json`.
+1. Open your `n8n` instance (`n8n Cloud` or self-hosted) -> **Workflows** -> **Import from File** -> select `workflows/patient_alert_triage.n8n.json`.
 2. Configure **Header Auth** credentials on the `Patient Alert Webhook` node.
 3. Set n8n Variables (`$vars.*` in n8n Cloud, or `$env.*` for self-hosted):
    - `AI_ENABLED` (`"true"` / `"false"` global operator kill-switch `S54`)
@@ -92,7 +92,7 @@ The `01`–`06` artifacts and BPMN 2.0 XML files were verified via the **Automat
 ## Known Limitations
 
 - **Structured-Pattern PII/PHI Masking (PoC Scope):** `src/triage_simulator.py` and the `n8n` Code node redact structured patterns (`email`, `MRN`, `11-digit/SSN`, `phone`, and `Patient: <Name>` prefixes with Unicode support). Addresses and unprefixed names are not masked in PoC, and pseudonymized payloads (`patient_pseudo_id`, vitals, `region_code`, `timestamp_utc`) remain personal health data under **GDPR Art. 9**. Production requires a regional clinical NER model (e.g., Presidio/spaCy in VPC).
-- **Simulated External Endpoints & Hosting:** Demo workflow runs on `n8n Cloud` with synthetic payloads (no live PHI); EHR commit, VPC LLM inference, Clinical Director escalation, S37 audit store, and PagerDuty endpoints are parameterized via environment variables. Production requires self-hosted VPC `n8n` + Python FastAPI.
+- **Simulated External Endpoints & Hosting:** Demo workflow runs on `n8n Cloud` with synthetic payloads (no live PHI); EHR commit, VPC LLM inference, Clinical Director escalation, S37 audit store, and PagerDuty endpoints are parameterized via n8n Variables (`$vars.*` on `n8n Cloud`, or `$env.*` on self-hosted). Production requires self-hosted VPC `n8n` + Python FastAPI.
 - **Secondary SLA & Critical Paging:** Clinical Director 10-min SLA (PT10M) is delegated to the escalation endpoint/PagerDuty; n8n does not re-escalate. In production, `CRITICAL` alerts should trigger parallel immediate paging (`< 2 min`) rather than waiting 15 min in an email queue. If PagerDuty itself is unreachable, the failure is visible only in n8n execution logs.
 - **S37 Actor Identity:** `Build S37 Record` reads `responderEmail`/`userId` if returned by `n8n` `sendAndWait` (falling back to `'system'`), and always records `assigned_reviewer` (`$vars.TRIAGE_NURSE_EMAIL`).
 - **EU MDR & EU AI Act Scope:** Clinical triage software in RPM is treated as **High-Risk** (EU MDR Regulation 2017/745 Class IIa+ alongside **ISO 14971**, **IEC 62304**, **ISO 13485**; under **Digital Omnibus Regulation (EU) 2026/1744**, in force 27 July 2026, Annex I medical-device AI obligations apply from **2 August 2028**). HIPAA applies to US patient cohorts; GDPR applies to EU cohorts.
