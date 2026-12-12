@@ -46,6 +46,16 @@ class TestN8nWorkflow(unittest.TestCase):
         self.assertIn("S37 Audit Log", self.nodes_by_name)
         self.assertIn("Build S37 Record", self.nodes_by_name)
 
+    def test_kill_switch_reads_env_flag_not_caller_body(self) -> None:
+        ks = self.nodes_by_name["Kill-Switch ai_enabled (S54)"]
+        left = ks["parameters"]["conditions"]["conditions"][0]["leftValue"]
+        self.assertIn("$env.AI_ENABLED", left)
+
+    def test_llm_validator_enforces_deterministic_severity_floor(self) -> None:
+        code = self.nodes_by_name["Validate LLM Output (S34/S62)"]["parameters"]["jsCode"]
+        self.assertIn("minSeverity", code)
+        self.assertIn("floor_applied", code)
+
     def test_no_unguarded_unexecuted_node_item_references(self) -> None:
         pattern = re.compile(r"\$\('([^']+)'\)\.item")
         for name in ("Route to Manual Triage Queue (S54)", "S37 Audit Log"):

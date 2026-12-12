@@ -27,9 +27,9 @@
 | Valid AI-Draft Coverage | `85%` (`10,200 alerts/month`) | `15%` routed to manual fallback via `S39` fail-closed gate |
 | Target Handling Time (with HITL) | `2.5 min/alert` | Measured at `Task_HITL_Approve` (`Send-and-Wait` timestamp delta) |
 | Capacity Recovered (Nurse) | `1,020 h/month` | `10,200 × 6.0 min saved / 60` (Capacity ≠ Hard Cash) |
-| Net Hard Cash Savings | `10,325 EUR/month` | `25%` overtime/agency conversion (`11,475 EUR`) − `1,150 EUR` OpEx |
+| Estimated Net Savings (25% Conv.) | `10,325 EUR/month` | `25%` overtime/agency conversion (`11,475 EUR`) − `1,150 EUR` OpEx (`~8,950 EUR` at `85%×88%`) |
 | Implementation CapEx | `24,000 EUR` (`240 h`) | Discovery `60h` + Build `90h` + Edge/Test `50h` + Governance `40h` |
-| Payback Period (Hard Cash) | `2.3 months` | `24,000 EUR / 10,325 EUR/month` |
+| Payback Period (Base / Conservative) | `2.3 / 2.7 months` | `24,000 EUR / 10,325 EUR/month` (base) or `~8,950 EUR/month` (`85%×88%`) |
 | Primary HITL SLA (`S51`) | `15 min` (`PT15M`) | Enforced by BPMN `Boundary_SLA_15m` timer |
 | Secondary Escalation SLA (`S53`) | `10 min` (`PT10M`) | Escalated to `Lane_Clinical_Director` |
 | Nurse Override Rate Limit (`S3A`) | `< 12%` target (`> 20%` rebuild) | Tracked in `S37` decision log |

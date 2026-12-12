@@ -8,13 +8,13 @@
 ---
 
 ## 1. Streszczenie Wykonawcze (Executive Summary)
-Platforma RPM obsługuje `12,000` alertów miesięcznie w ponad 70 krajach (30% z notatkami w językach lokalnych). Ręczne tłumaczenie, weryfikacja parametrów i routing zajmują średnio `8.5 min/alert` (`1,700 h/mies.`). Wdrożenie potoku **Safety-First** (maskowanie PII/PHI + walidacja `S39` + triage LLM + blokująca bramka HITL) skraca czas obsługi do `2.5 min/alert`, odzyskując `1,020 h/mies.` czasu pielęgniarek i generując `10,325 EUR/mies.` twardych oszczędności netto przy CapEx `24,000 EUR` (zwrot `~2.3 miesiąca`).
+Platforma RPM obsługuje `12,000` alertów miesięcznie w ponad 70 krajach (30% z notatkami w językach lokalnych). Ręczne tłumaczenie, weryfikacja parametrów i routing zajmują średnio `8.5 min/alert` (`1,700 h/mies.`). Wdrożenie potoku **Safety-First** (strukturalne maskowanie PII/PHI + walidacja `S39` + triage LLM z deterministycznym progiem pilności + blokująca bramka HITL) skraca czas obsługi do `2.5 min/alert` (`-70%` na alertach AI, `-60%` łącznie), odzyskując `1,020 h/mies.` czasu pielęgniarek i generując szacowane `10,325 EUR/mies.` oszczędności netto (konserwatywnie przy `85%×88%`: `~898 h/mies.` i `~8,950 EUR/mies.`, zwrot `2.3–2.7 mies.`) przy CapEx `24,000 EUR`.
 
 ---
 
 ## 2. Podsumowanie Discovery i Audytu (12 Filarów)
-- **EU MDR & EU AI Act:** Klasyfikacja **High-Risk** (oprogramowanie do triażu RPM jako wyrób medyczny EU MDR klasy IIa+ powiązany z art. 6 ust. 1 EU AI Act, pierwotny termin egzekwowania: **2 sierpnia 2027 r.**, do weryfikacji z ewentualnymi zmianami Digital Omnibus). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
-- **RODO/GDPR (pacjenci UE) & HIPAA (pacjenci USA):** Maskowanie PII/PHI (imiona, telefony, e-maile, PESEL/SSN, MRN, adresy) przed wywołaniem LLM w regionalnym VPC.
+- **EU MDR & EU AI Act:** Klasyfikacja **High-Risk** (oprogramowanie do triażu RPM jako wyrób medyczny EU MDR klasy IIa+ wraz z normami **ISO 14971**, **IEC 62304**, **ISO 13485**; na mocy rozporządzenia **Digital Omnibus (UE) 2026/1744** obowiązującego od 27 lipca 2026 r. termin dla systemów z Załącznika I przesunięto na **2 sierpnia 2028 r.**). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
+- **RODO/GDPR (pacjenci UE) & HIPAA (pacjenci USA):** PoC stosuje strukturalne maskowanie wzorców (`email`, `MRN`, `11-cyfrowe ID/SSN`, `telefon`, `Patient: <Imię>`); dane pseudonimizowane (`patient_pseudo_id`, parametry życiowe, `region_code`, `timestamp_utc`) pozostają danymi o zdrowiu w rozumieniu **art. 9 RODO** i wymagają regionalnego VPC.
 - **Fail-Closed (`S39` / `S54`):** Brakujące lub `NaN` parametry życiowe oraz wyłącznik `ai_enabled = false` kierują sprawę bezpośrednio do kolejki ręcznej.
 
 ---
