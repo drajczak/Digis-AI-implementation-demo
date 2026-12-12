@@ -21,7 +21,7 @@ Global RPM platforms operating across 70+ countries face severe operational fric
 | # | Pillar | Findings & Architectural Decision |
 |---|---|---|
 | 1 | **Business Problem & Bottlenecks** | 3 bottlenecks in AS-IS triage: (1) manual translation of non-English patient notes (`4.5 min/alert`), (2) manual vitals cross-check (`2.5 min/alert`), (3) manual escalation routing (`1.5 min/alert`). Total: `8.5 min/alert`. |
-| 2 | **Measurable KPIs** | Reduce nurse handling time from `8.5 min/alert` to `2.5 min/alert` (including HITL review). Enforce `15 min` primary SLA (`PT15M`) and `10 min` secondary escalation SLA (`PT10M`). |
+| 2 | **Measurable KPIs** | Reduce nurse handling time from `8.5 min/alert` to `2.5 min/alert` (including HITL review). Enforce `15 min` primary SLA (`PT15M`) and `10 min` secondary escalation SLA (`PT10M`, enforced by the escalation endpoint / PagerDuty). |
 | 3 | **Data State & APIs** | Sensor payloads arrive as JSON webhooks (`patient_pseudo_id`, `region_code`, `timestamp_utc` ISO 8601, `vitals`: `heart_rate_bpm` `20–250`, `spo2_pct` `40–100`, `systolic_bp_mmhg` `50–260`, `note`). Missing, `NaN`, invalid ISO timestamps, or out-of-range vitals trigger fail-closed `S39` rejection to manual queue. |
 | 4 | **Volumes & Variability** | `12,000 alerts/month` (~400/day across 70+ countries; 30% non-English notes; 15% expected sensor/data anomalies routed to manual fallback). |
 | 5 | **Error Tolerance & Cost of Mistake** | **Zero tolerance** for silent drops or autonomous clinical decisions. A missed critical alert carries severe patient safety, legal, and reputational risk. |

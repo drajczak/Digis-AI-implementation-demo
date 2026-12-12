@@ -49,12 +49,14 @@ class TestN8nWorkflow(unittest.TestCase):
     def test_kill_switch_reads_env_flag_not_caller_body(self) -> None:
         ks = self.nodes_by_name["Kill-Switch ai_enabled (S54)"]
         left = ks["parameters"]["conditions"]["conditions"][0]["leftValue"]
-        self.assertIn("$env.AI_ENABLED", left)
+        self.assertIn("$vars.AI_ENABLED", left)
 
     def test_llm_validator_enforces_deterministic_severity_floor(self) -> None:
         code = self.nodes_by_name["Validate LLM Output (S34/S62)"]["parameters"]["jsCode"]
         self.assertIn("minSeverity", code)
         self.assertIn("floor_applied", code)
+        self.assertIn("sbp < 90", code)
+        self.assertIn("spo2 < 90", code)
 
     def test_no_unguarded_unexecuted_node_item_references(self) -> None:
         pattern = re.compile(r"\$\('([^']+)'\)\.item")

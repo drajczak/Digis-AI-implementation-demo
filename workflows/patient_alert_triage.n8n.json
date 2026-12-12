@@ -25,7 +25,7 @@
           "conditions": [
             {
               "id": "cond-killswitch",
-              "leftValue": "={{ $env.AI_ENABLED === 'true' }}",
+              "leftValue": "={{ $vars.AI_ENABLED === 'true' }}",
               "rightValue": true,
               "operator": {
                 "type": "boolean",
@@ -85,7 +85,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.VPC_LLM_TRIAGE_ENDPOINT }}",
+        "url": "={{ $vars.VPC_LLM_TRIAGE_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ alert_id: $json.alert_id, patient_pseudo_id: $json.patient_pseudo_id, region_code: $json.region_code, vitals: $json.vitals, masked_note: $json.masked_note }) }}",
@@ -102,7 +102,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst allowed = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];\nconst rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };\nlet parsed = raw;\nif (typeof raw.output === 'string') {\n  try { parsed = JSON.parse(raw.output); } catch { parsed = {}; }\n}\nconst llmSeverity = String(parsed.severity || '').toUpperCase();\nconst summary = String(parsed.summary_en || parsed.summary || '');\nconst hasEmailLeak = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/.test(summary);\nconst valid = allowed.includes(llmSeverity) && summary.trim().length > 0 && !hasEmailLeak;\n// Deterministic vital-sign severity floor (simplified, inspired by NEWS2; not clinically validated)\nconst vitals = $('Mask PII & Validate S39').item.json.vitals || {};\nconst spo2 = Number(vitals.spo2_pct);\nconst hr = Number(vitals.heart_rate_bpm);\nconst sbp = Number(vitals.systolic_bp_mmhg);\nlet minSeverity = 'LOW';\nif (spo2 < 90 || hr > 130 || hr < 40 || sbp < 85 || sbp > 200) minSeverity = 'CRITICAL';\nelse if (spo2 < 93 || hr > 110 || sbp < 90 || sbp > 170) minSeverity = 'HIGH';\nelse if (spo2 < 95 || hr > 95 || sbp > 145) minSeverity = 'MEDIUM';\nconst severity = (valid && rank[llmSeverity] >= rank[minSeverity]) ? llmSeverity : minSeverity;\nconst floor_applied = valid && rank[minSeverity] > rank[llmSeverity];\nreturn [{ json: { llm_valid: valid, severity, llm_severity: llmSeverity, min_severity_floor: minSeverity, floor_applied, summary_en: summary, triage_draft: parsed } }];"
+        "jsCode": "const raw = $input.first().json;\nconst allowed = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];\nconst rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };\nlet parsed = raw;\nif (typeof raw.output === 'string') {\n  try { parsed = JSON.parse(raw.output); } catch { parsed = {}; }\n}\nconst llmSeverity = String(parsed.severity || '').toUpperCase();\nconst summary = String(parsed.summary_en || parsed.summary || '');\nconst hasEmailLeak = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/.test(summary);\nconst valid = allowed.includes(llmSeverity) && summary.trim().length > 0 && !hasEmailLeak;\n// Deterministic vital-sign severity floor (simplified, inspired by NEWS2; not clinically validated; matches src/triage_simulator.py)\nconst vitals = $('Mask PII & Validate S39').item.json.vitals || {};\nconst spo2 = Number(vitals.spo2_pct);\nconst hr = Number(vitals.heart_rate_bpm);\nconst sbp = Number(vitals.systolic_bp_mmhg);\nlet minSeverity = 'LOW';\nif (spo2 < 90 || hr > 130 || hr < 40 || sbp < 85 || sbp > 200) minSeverity = 'CRITICAL';\nelse if (spo2 < 93 || hr > 110 || sbp < 90 || sbp > 170) minSeverity = 'HIGH';\nelse if (spo2 < 95 || hr > 95 || sbp > 145) minSeverity = 'MEDIUM';\nconst severity = (valid && rank[llmSeverity] >= rank[minSeverity]) ? llmSeverity : minSeverity;\nconst floor_applied = valid && rank[minSeverity] > rank[llmSeverity];\nreturn [{ json: { llm_valid: valid, severity, llm_severity: llmSeverity, min_severity_floor: minSeverity, floor_applied, summary_en: summary, triage_draft: parsed } }];"
       },
       "id": "node-s34-validate",
       "name": "Validate LLM Output (S34/S62)",
@@ -142,9 +142,10 @@
     {
       "parameters": {
         "operation": "sendAndWait",
-        "sendTo": "={{ $env.TRIAGE_NURSE_EMAIL }}",
+        "fromEmail": "={{ $vars.RPM_SENDER_EMAIL }}",
+        "toEmail": "={{ $vars.TRIAGE_NURSE_EMAIL }}",
         "subject": "=[HITL Approval Required - PT15M SLA] Alert {{ $('Mask PII & Validate S39').item.json.alert_id }} ({{ $json.severity }})",
-        "message": "=Patient: {{ $('Mask PII & Validate S39').item.json.patient_pseudo_id }} ({{ $('Mask PII & Validate S39').item.json.region_code }})\nProposed Severity: {{ $json.severity }}\nAI Summary: {{ $json.summary_en }}\nMasked Note: {{ $('Mask PII & Validate S39').item.json.masked_note }}\n\nApprove to commit to EHR or Decline for manual rework.",
+        "message": "=Patient: {{ $('Mask PII & Validate S39').item.json.patient_pseudo_id }} ({{ $('Mask PII & Validate S39').item.json.region_code }})\nProposed Severity: {{ $json.severity }}{{ $json.floor_applied ? ' [Severity raised by deterministic vitals floor; LLM proposed ' + $json.llm_severity + ']' : '' }}\nAI Summary: {{ $json.summary_en }}\nMasked Note: {{ $('Mask PII & Validate S39').item.json.masked_note }}\n\nApprove to commit to EHR or Decline for manual rework.",
         "approvalOptions": {
           "values": {
             "approvalType": "double",
@@ -228,14 +229,14 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.EHR_AUDIT_ENDPOINT }}",
+        "url": "={{ $vars.EHR_AUDIT_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, status: 'EHR_COMMITTED', hitl_decision: 'APPROVED' }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, summary_en: $('Validate LLM Output (S34/S62)').item.json.summary_en, status: 'EHR_COMMITTED', hitl_decision: 'APPROVED' }) }}",
         "options": {}
       },
       "id": "node-ehr-commit",
-      "name": "Commit EHR & S37 Audit Log",
+      "name": "Commit to EHR",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [2240, 40],
@@ -244,7 +245,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CLINICAL_DIRECTOR_ESCALATION_ENDPOINT }}",
+        "url": "={{ $vars.CLINICAL_DIRECTOR_ESCALATION_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, route: 'CLINICAL_DIRECTOR_ESCALATION_S53', sla_minutes: 10, reason: 'PT15M_HITL_TIMEOUT' }) }}",
@@ -379,7 +380,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.MANUAL_QUEUE_ENDPOINT }}",
+        "url": "={{ $vars.MANUAL_QUEUE_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Patient Alert Webhook').item.json.body?.patient_pseudo_id ?? null, fallback_reason: $json.fallback_reason ?? 'UNKNOWN', masked_note: $('Mask PII & Validate S39').isExecuted ? $('Mask PII & Validate S39').item.json.masked_note : null, state: 'PAUSE' }) }}",
@@ -394,7 +395,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const safe = (name, fn) => { try { return $(name).isExecuted ? fn($(name).item.json) : null; } catch { return null; } };\nconst reasonNodes = [\n  'Set Reason: S54 Kill-Switch',\n  'Set Reason: S39 Failed',\n  'Set Reason: LLM Error',\n  'Set Reason: LLM Invalid',\n  'Set Reason: HITL Rejected',\n  'Set Reason: EHR Failed',\n  'Set Reason: Director Failed',\n];\nlet reasonData = null;\nfor (const name of reasonNodes) {\n  const found = safe(name, j => j);\n  if (found && found.fallback_reason) { reasonData = found; break; }\n}\nconst ehrDone = Boolean(safe('Commit EHR & S37 Audit Log', () => true));\nconst dirDone = Boolean(safe('Escalate to Clinical Director (S53)', () => true));\nconst hitlApproved = safe('HITL Approved?', j => j.data?.approved);\nconst actor_id = safe('HITL Approved?', j => j.data?.responderEmail ?? j.data?.userId) ?? 'system';\nlet hitl_decision = reasonData?.hitl_decision ?? 'N/A';\nlet route = reasonData?.route ?? 'MANUAL_FALLBACK';\nif (ehrDone && !reasonData) {\n  hitl_decision = 'APPROVED';\n  route = 'EHR_COMMITTED';\n} else if (dirDone && !reasonData) {\n  hitl_decision = 'TIMEOUT_ESCALATED';\n  route = 'CLINICAL_DIRECTOR_ESCALATION_S53';\n} else if (hitlApproved === false) {\n  hitl_decision = 'REJECTED';\n}\nreturn [{\n  json: {\n    alert_id: safe('Patient Alert Webhook', j => j.body?.alert_id) ?? 'unknown',\n    timestamp_utc: new Date().toISOString(),\n    s39_valid: safe('Mask PII & Validate S39', j => j.s39_valid),\n    severity: safe('Validate LLM Output (S34/S62)', j => j.severity),\n    hitl_decision,\n    actor_id,\n    route,\n    fallback_reason: reasonData?.fallback_reason ?? null,\n  },\n}];"
+        "jsCode": "const safe = (name, fn) => { try { return $(name).isExecuted ? fn($(name).item.json) : null; } catch { return null; } };\nconst reasonNodes = [\n  'Set Reason: S54 Kill-Switch',\n  'Set Reason: S39 Failed',\n  'Set Reason: LLM Error',\n  'Set Reason: LLM Invalid',\n  'Set Reason: HITL Rejected',\n  'Set Reason: EHR Failed',\n  'Set Reason: Director Failed',\n];\nlet reasonData = null;\nfor (const name of reasonNodes) {\n  const found = safe(name, j => j);\n  if (found && found.fallback_reason) { reasonData = found; break; }\n}\nconst ehrDone = Boolean(safe('Commit to EHR', () => true));\nconst dirDone = Boolean(safe('Escalate to Clinical Director (S53)', () => true));\nconst hitlApproved = safe('HITL Approved?', j => j.data?.approved);\nconst actor_id = safe('HITL Approved?', j => j.data?.responderEmail ?? j.data?.userId) ?? 'system';\nconst assigned_reviewer = $vars.TRIAGE_NURSE_EMAIL ?? null;\nlet hitl_decision = reasonData?.hitl_decision ?? 'N/A';\nlet route = reasonData?.route ?? 'MANUAL_FALLBACK';\nif (ehrDone && !reasonData) {\n  hitl_decision = 'APPROVED';\n  route = 'EHR_COMMITTED';\n} else if (dirDone && !reasonData) {\n  hitl_decision = 'TIMEOUT_ESCALATED';\n  route = 'CLINICAL_DIRECTOR_ESCALATION_S53';\n} else if (hitlApproved === false) {\n  hitl_decision = 'REJECTED';\n}\nreturn [{\n  json: {\n    alert_id: safe('Patient Alert Webhook', j => j.body?.alert_id) ?? 'unknown',\n    timestamp_utc: new Date().toISOString(),\n    s39_valid: safe('Mask PII & Validate S39', j => j.s39_valid),\n    severity: safe('Validate LLM Output (S34/S62)', j => j.severity),\n    llm_severity: safe('Validate LLM Output (S34/S62)', j => j.llm_severity),\n    min_severity_floor: safe('Validate LLM Output (S34/S62)', j => j.min_severity_floor),\n    floor_applied: safe('Validate LLM Output (S34/S62)', j => j.floor_applied),\n    hitl_decision,\n    actor_id,\n    assigned_reviewer,\n    route,\n    fallback_reason: reasonData?.fallback_reason ?? null,\n  },\n}];"
       },
       "id": "node-build-s37",
       "name": "Build S37 Record",
@@ -405,7 +406,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.S37_AUDIT_LOG_ENDPOINT }}",
+        "url": "={{ $vars.S37_AUDIT_LOG_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json) }}",
@@ -421,7 +422,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.DEAD_LETTER_PAGERDUTY_ENDPOINT }}",
+        "url": "={{ $vars.DEAD_LETTER_PAGERDUTY_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', event: 'TERMINAL_DELIVERY_FAILED', alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown' }) }}",
@@ -494,7 +495,7 @@
     },
     "HITL Approved?": {
       "main": [
-        [{ "node": "Commit EHR & S37 Audit Log", "type": "main", "index": 0 }],
+        [{ "node": "Commit to EHR", "type": "main", "index": 0 }],
         [{ "node": "Rejected vs SLA Timeout?", "type": "main", "index": 0 }]
       ]
     },
@@ -504,7 +505,7 @@
         [{ "node": "Escalate to Clinical Director (S53)", "type": "main", "index": 0 }]
       ]
     },
-    "Commit EHR & S37 Audit Log": {
+    "Commit to EHR": {
       "main": [
         [{ "node": "Build S37 Record", "type": "main", "index": 0 }],
         [{ "node": "Set Reason: EHR Failed", "type": "main", "index": 0 }]
