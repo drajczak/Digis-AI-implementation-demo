@@ -36,6 +36,15 @@ flowchart TD
     HITL -->|"Rejected"| Rework["Manual Rework Queue"]
 ```
 
+### n8n Workflow Canvas (`workflows/patient_alert_triage.n8n.json`)
+
+1. **Guardrails, S39 Contract & Blocking HITL**
+   ![n8n Guardrails and HITL](docs/assets/n8n-01-guardrails-hitl.jpg)
+2. **Clinical Escalation (S53), Manual Queue & S37 Audit Log**
+   ![n8n Escalation and S37 Audit](docs/assets/n8n-02-escalation-audit.jpg)
+3. **Fail-Closed Fallback Reason Tagging (`Set Reason: ...`)**
+   ![n8n Fallback Reasons](docs/assets/n8n-03-fallback-reasons.jpg)
+
 ---
 
 ## 6S Governance Map (`S11–S68` Summary)
