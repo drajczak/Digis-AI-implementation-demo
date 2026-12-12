@@ -13,8 +13,8 @@ Platforma RPM obsługuje `12,000` alertów miesięcznie w ponad 70 krajach (30% 
 ---
 
 ## 2. Podsumowanie Discovery i Audytu (12 Filarów)
-- **EU AI Act:** Klasyfikacja **High-Risk** (kontekst medyczny / triage pacjentów; pełne wymogi od 2 sierpnia 2026 r.). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
-- **RODO/GDPR & HIPAA:** Maskowanie PII/PHI (imiona, telefony, e-maile, PESEL/SSN, MRN, adresy) przed wywołaniem LLM w regionalnym VPC.
+- **EU MDR & EU AI Act:** Klasyfikacja **High-Risk** (oprogramowanie do triażu RPM jako wyrób medyczny EU MDR klasy IIa+ powiązany z art. 6 ust. 1 EU AI Act, pierwotny termin egzekwowania: **2 sierpnia 2027 r.**, do weryfikacji z ewentualnymi zmianami Digital Omnibus). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
+- **RODO/GDPR (pacjenci UE) & HIPAA (pacjenci USA):** Maskowanie PII/PHI (imiona, telefony, e-maile, PESEL/SSN, MRN, adresy) przed wywołaniem LLM w regionalnym VPC.
 - **Fail-Closed (`S39` / `S54`):** Brakujące lub `NaN` parametry życiowe oraz wyłącznik `ai_enabled = false` kierują sprawę bezpośrednio do kolejki ręcznej.
 
 ---
