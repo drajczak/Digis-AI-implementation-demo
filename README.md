@@ -2,7 +2,7 @@
 
 HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU MDR / EU AI Act / HIPAA / GDPR Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
 
-Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution: **customizing an existing enterprise RPM platform** by plugging into the client's live alert stream and EHR (via **HL7 FHIR** in production) rather than replacing core systems.
+Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution: **customizing an existing enterprise Remote Patient Monitoring (RPM) platform** by plugging into the client's live alert stream and EHR (via **HL7 FHIR** in production) rather than replacing core systems.
 
 ---
 
