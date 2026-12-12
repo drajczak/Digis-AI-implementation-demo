@@ -113,6 +113,19 @@ class TestTriageSimulator(unittest.TestCase):
         self.assertTrue(result["audit_s37"]["s39_valid"])
         self.assertGreaterEqual(result["audit_s37"]["pii_redacted_count"], 4)
 
+    def test_s39_rejects_invalid_iso8601_timestamp(self) -> None:
+        payload = _valid_payload()
+        payload["timestamp_utc"] = "abc"
+        valid, errors = validate_s39_contract(payload)
+        self.assertFalse(valid)
+        self.assertIn("invalid:timestamp_utc", errors)
+
+    def test_severity_sbp_88_with_normal_hr_and_spo2_is_high(self) -> None:
+        payload = _valid_payload()
+        payload["vitals"] = {"heart_rate_bpm": 72, "spo2_pct": 98, "systolic_bp_mmhg": 88}
+        result = process_alert(payload)
+        self.assertEqual(result["severity"], "HIGH")
+
     def test_empty_note_handled_cleanly(self) -> None:
         payload = _valid_payload()
         payload["note"] = ""

@@ -12,7 +12,7 @@ Prepared as a **Forward Deployment Strategist / Senior AI Implementation Special
 - **Solution Architecture (3-Tier Protocol):**
   - **Tier 1 (Foundation):** 12-Pillar Discovery ([01_discovery_and_audit.md](docs/blueprint/01_discovery_and_audit.md)) + AS-IS & TO-BE BPMN 2.0 with `BPMNDI` ([02_process_as_is.bpmn](docs/blueprint/02_process_as_is.bpmn), [03_process_to_be.bpmn](docs/blueprint/03_process_to_be.bpmn)).
   - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas ([04_canvas_state.json](docs/blueprint/04_canvas_state.json), 33 components `S11–S68` + `Autonomy Dial`), baseline metrics ([05_baseline_record.md](docs/blueprint/05_baseline_record.md)), and Governance Report ([06_governance_report.md](docs/blueprint/06_governance_report.md)).
-  - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 10 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
+  - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 17 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py), [tests/test_n8n_workflow.py](tests/test_n8n_workflow.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
 - **Measured Impact (McKinsey 5-Level ROI):**
   - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert` at `85%` automated pre-triage coverage; `15%` routed to manual fallback via `S39`).
   - **Estimated Net Savings (Capacity -> 25% Overtime/Agency Conversion):** `10,325 EUR/month` (`1,020 h × 45 EUR/h × 25% = 11,475 EUR` gross minus `1,150 EUR/month` OpEx) on `24,000 EUR` CapEx (`~2.3 months` payback). *Capacity recovered is not treated as direct cash.*
@@ -59,7 +59,7 @@ Full 33-field specification is stored in [docs/blueprint/04_canvas_state.json](d
 ```bash
 python3 -m unittest discover -s tests -v
 ```
-GitHub Actions CI (`.github/workflows/ci.yml`) runs all unit tests and JSON schema syntax checks on every push.
+GitHub Actions CI (`.github/workflows/ci.yml`) runs all 17 unit tests (12 simulator tests + 5 n8n workflow structure tests) and JSON syntax checks on every push.
 
 ### 2. Import n8n Workflow (`workflows/patient_alert_triage.n8n.json`)
 1. Open your self-hosted `n8n` instance -> **Workflows** -> **Import from File** -> select `workflows/patient_alert_triage.n8n.json`.
@@ -70,6 +70,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs all unit tests and JSON sche
    - `EHR_AUDIT_ENDPOINT`
    - `CLINICAL_DIRECTOR_ESCALATION_ENDPOINT`
    - `MANUAL_QUEUE_ENDPOINT`
+   - `S37_AUDIT_LOG_ENDPOINT`
    - `DEAD_LETTER_PAGERDUTY_ENDPOINT`
 
 ### 3. Blueprint Verification (`5 DR` + `9 CC`)
@@ -80,7 +81,8 @@ The `01`–`06` artifacts and BPMN 2.0 XML files were validated externally via t
 ## Known Limitations
 
 - **Regex PII/PHI Masking (PoC Scope):** `src/triage_simulator.py` and the `n8n` Code node redact structured patterns (emails, MRNs, 11-digit/SSN IDs, phones, and `Patient: <Name>` prefixes with Unicode support). Production deployment requires a regional clinical NER model (e.g., Presidio/spaCy in VPC) for unstructured free-text names and addresses.
-- **Simulated External Endpoints:** EHR commit, VPC LLM inference, Clinical Director escalation, and PagerDuty endpoints are parameterized via environment variables for safe local testing without live PHI.
+- **Simulated External Endpoints:** EHR commit, VPC LLM inference, Clinical Director escalation, S37 audit store, and PagerDuty endpoints are parameterized via environment variables for safe local testing without live PHI.
+- **Secondary SLA Delegation:** Clinical Director 10-min SLA (PT10M) is delegated to the escalation endpoint/PagerDuty; n8n does not re-escalate.
 - **EU MDR & EU AI Act Scope:** Clinical triage software in RPM is treated as **High-Risk** (EU MDR Regulation 2017/745 Class IIa+ intersecting with EU AI Act Art. 6(1), original enforcement target **2 August 2027**, subject to any Digital Omnibus updates). HIPAA applies to US patient cohorts; GDPR applies to EU cohorts.
 
 ---

@@ -45,7 +45,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || {};\nconst vitals = (body.vitals && typeof body.vitals === 'object') ? body.vitals : {};\nconst isNum = (v) => typeof v === 'number' && Number.isFinite(v);\nconst hr = vitals.heart_rate_bpm;\nconst spo2 = vitals.spo2_pct;\nconst sbp = vitals.systolic_bp_mmhg;\nconst regionOk = typeof body.region_code === 'string' && /^[A-Za-z]{2}$/.test(body.region_code.trim());\nconst tsOk = typeof body.timestamp_utc === 'string' && body.timestamp_utc.trim().length > 0;\nconst pidOk = typeof body.patient_pseudo_id === 'string' && body.patient_pseudo_id.trim().length > 0;\nconst vitalsOk = isNum(hr) && hr >= 20 && hr <= 250 && isNum(spo2) && spo2 >= 40 && spo2 <= 100 && isNum(sbp) && sbp >= 50 && sbp <= 260;\nconst valid = pidOk && regionOk && tsOk && vitalsOk;\nlet note = String(body.note || '');\n// Order matters: NATIONAL_ID before PHONE so 11-digit IDs are not mislabeled as PHONE\nnote = note.replace(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, '[EMAIL]');\nnote = note.replace(/\\bMRN[:\\s#-]*[A-Z0-9-]{4,16}\\b/gi, '[MRN]');\nnote = note.replace(/\\b(?:\\d{3}-\\d{2}-\\d{4}|\\d{11})\\b/g, '[NATIONAL_ID]');\nnote = note.replace(/(?<!\\d)(?:\\+?\\d{1,3}[\\s-]?)?(?:\\(?\\d{2,4}\\)?[\\s-]?)\\d{3}[\\s-]?\\d{3,4}(?!\\d)/g, '[PHONE]');\nnote = note.replace(/(?<=Patient:\\s)\\p{Lu}[\\p{L}'-]+(?:\\s+\\p{Lu}[\\p{L}'-]+)+/gu, '[PATIENT_NAME]');\nreturn [{ json: { alert_id: body.alert_id || 'unknown', patient_pseudo_id: body.patient_pseudo_id || null, region_code: body.region_code || null, timestamp_utc: body.timestamp_utc || null, vitals, masked_note: note, s39_valid: valid } }];"
+        "jsCode": "const body = $input.first().json.body || {};\nconst vitals = (body.vitals && typeof body.vitals === 'object') ? body.vitals : {};\nconst isNum = (v) => typeof v === 'number' && Number.isFinite(v);\nconst hr = vitals.heart_rate_bpm;\nconst spo2 = vitals.spo2_pct;\nconst sbp = vitals.systolic_bp_mmhg;\nconst regionOk = typeof body.region_code === 'string' && /^[A-Za-z]{2}$/.test(body.region_code.trim());\nconst tsOk = typeof body.timestamp_utc === 'string' && body.timestamp_utc.trim().length > 0 && !Number.isNaN(Date.parse(body.timestamp_utc.trim()));\nconst pidOk = typeof body.patient_pseudo_id === 'string' && body.patient_pseudo_id.trim().length > 0;\nconst vitalsOk = isNum(hr) && hr >= 20 && hr <= 250 && isNum(spo2) && spo2 >= 40 && spo2 <= 100 && isNum(sbp) && sbp >= 50 && sbp <= 260;\nconst valid = pidOk && regionOk && tsOk && vitalsOk;\nlet note = String(body.note || '');\nnote = note.replace(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, '[EMAIL]');\nnote = note.replace(/\\bMRN[:\\s#-]*[A-Z0-9-]{4,16}\\b/gi, '[MRN]');\nnote = note.replace(/\\b(?:\\d{3}-\\d{2}-\\d{4}|\\d{11})\\b/g, '[NATIONAL_ID]');\nnote = note.replace(/(?<!\\d)(?:\\+?\\d{1,3}[\\s-]?)?(?:\\(?\\d{2,4}\\)?[\\s-]?)\\d{3}[\\s-]?\\d{3,4}(?!\\d)/g, '[PHONE]');\nnote = note.replace(/(?<=Patient:\\s)\\p{Lu}[\\p{L}'-]+(?:\\s+\\p{Lu}[\\p{L}'-]+)+/gu, '[PATIENT_NAME]');\nreturn [{ json: { alert_id: body.alert_id || 'unknown', patient_pseudo_id: body.patient_pseudo_id || null, region_code: body.region_code || null, timestamp_utc: body.timestamp_utc || null, vitals, masked_note: note, s39_valid: valid } }];"
       },
       "id": "node-s39-mask",
       "name": "Mask PII & Validate S39",
@@ -231,7 +231,7 @@
         "url": "={{ $env.EHR_AUDIT_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $('Mask PII & Validate S39').item.json.alert_id, patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, status: 'EHR_COMMITTED', hitl_decision: 'APPROVED', s37_logged: true }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, status: 'EHR_COMMITTED', hitl_decision: 'APPROVED' }) }}",
         "options": {}
       },
       "id": "node-ehr-commit",
@@ -247,7 +247,7 @@
         "url": "={{ $env.CLINICAL_DIRECTOR_ESCALATION_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $('Mask PII & Validate S39').item.json.alert_id, patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, route: 'CLINICAL_DIRECTOR_ESCALATION_S53', sla_minutes: 10, reason: 'PT15M_HITL_TIMEOUT' }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Mask PII & Validate S39').item.json.patient_pseudo_id, severity: $('Validate LLM Output (S34/S62)').item.json.severity, route: 'CLINICAL_DIRECTOR_ESCALATION_S53', sla_minutes: 10, reason: 'PT15M_HITL_TIMEOUT' }) }}",
         "options": {}
       },
       "id": "node-director-escalation",
@@ -259,18 +259,139 @@
     },
     {
       "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r1", "name": "fallback_reason", "value": "S54_KILL_SWITCH_ACTIVE", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-s54",
+      "name": "Set Reason: S54 Kill-Switch",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [560, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r2", "name": "fallback_reason", "value": "S39_CONTRACT_FAILED", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-s39",
+      "name": "Set Reason: S39 Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [980, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r3", "name": "fallback_reason", "value": "LLM_API_ERROR", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-llm-err",
+      "name": "Set Reason: LLM Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1260, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r4", "name": "fallback_reason", "value": "LLM_OUTPUT_INVALID", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-llm-inv",
+      "name": "Set Reason: LLM Invalid",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1680, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r5", "name": "fallback_reason", "value": "HITL_REJECTED", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-hitl-rej",
+      "name": "Set Reason: HITL Rejected",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2440, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r6", "name": "fallback_reason", "value": "EHR_COMMIT_FAILED", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-ehr-err",
+      "name": "Set Reason: EHR Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2440, 520]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r7", "name": "fallback_reason", "value": "DIRECTOR_ESCALATION_FAILED", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-dir-err",
+      "name": "Set Reason: Director Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2700, 420]
+    },
+    {
+      "parameters": {
         "method": "POST",
         "url": "={{ $env.MANUAL_QUEUE_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ alert_id: $json.body ? $json.body.alert_id : ($('Mask PII & Validate S39').item ? $('Mask PII & Validate S39').item.json.alert_id : 'unknown'), route: 'MANUAL_FALLBACK', state: 'PAUSE' }) }}",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', patient_pseudo_id: $('Patient Alert Webhook').item.json.body?.patient_pseudo_id ?? null, fallback_reason: $json.fallback_reason ?? 'UNKNOWN', masked_note: $('Mask PII & Validate S39').item?.json?.masked_note ?? null, state: 'PAUSE' }) }}",
         "options": {}
       },
       "id": "node-manual-fallback",
       "name": "Route to Manual Triage Queue (S54)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1520, 480],
+      "position": [1520, 620],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.S37_AUDIT_LOG_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown', timestamp_utc: $now.toISO(), s39_valid: $('Mask PII & Validate S39').item?.json?.s39_valid ?? null, severity: $('Validate LLM Output (S34/S62)').item?.json?.severity ?? null, hitl_decision: $('HITL Approved?').item?.json?.data?.approved === true ? 'APPROVED' : ($('HITL Approved?').item?.json?.data?.approved === false ? 'REJECTED' : ($('Escalate to Clinical Director (S53)').item ? 'TIMEOUT_ESCALATED' : 'N/A')), route: $('HITL Approved?').item?.json?.data?.approved === true ? 'EHR_COMMITTED' : ($('Escalate to Clinical Director (S53)').item && $('HITL Approved?').item?.json?.data?.approved !== false ? 'CLINICAL_DIRECTOR_ESCALATION_S53' : 'MANUAL_FALLBACK'), fallback_reason: $('Set Reason: S54 Kill-Switch').item?.json?.fallback_reason ?? $('Set Reason: S39 Failed').item?.json?.fallback_reason ?? $('Set Reason: LLM Error').item?.json?.fallback_reason ?? $('Set Reason: LLM Invalid').item?.json?.fallback_reason ?? $('Set Reason: HITL Rejected').item?.json?.fallback_reason ?? $('Set Reason: EHR Failed').item?.json?.fallback_reason ?? $('Set Reason: Director Failed').item?.json?.fallback_reason ?? null }) }}",
+        "options": {}
+      },
+      "id": "node-s37-audit",
+      "name": "S37 Audit Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2840, 200],
       "onError": "continueErrorOutput"
     },
     {
@@ -279,20 +400,20 @@
         "url": "={{ $env.DEAD_LETTER_PAGERDUTY_ENDPOINT }}",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', event: 'MANUAL_QUEUE_DELIVERY_FAILED', alert_id: $json.body ? $json.body.alert_id : 'unknown' }) }}",
+        "jsonBody": "={{ JSON.stringify({ severity: 'CRITICAL', event: 'TERMINAL_DELIVERY_FAILED', alert_id: $('Patient Alert Webhook').item.json.body?.alert_id ?? 'unknown' }) }}",
         "options": {}
       },
       "id": "node-dead-letter",
       "name": "Dead-Letter PagerDuty Alert (S32)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1800, 560]
+      "position": [2840, 620]
     },
     {
       "parameters": {
-        "content": "## Tier 3 RPM Triage PoC\n1. Auth Webhook ($json.body.*)\n2. S54 Kill-Switch & S39 Fail-Closed\n3. S34/S62 LLM JSON Validation\n4. Blocking HITL + S53 SLA Escalation",
-        "height": 150,
-        "width": 340
+        "content": "## Tier 3 RPM Triage PoC\n1. Auth Webhook ($json.body.*)\n2. S54 Kill-Switch & S39 Fail-Closed\n3. S34/S62 LLM JSON Validation\n4. Blocking HITL (Approve/Decline) + S53 Escalation\n5. S37 Audit Log on all terminal paths",
+        "height": 160,
+        "width": 360
       },
       "id": "note-overview",
       "name": "Sticky Note Overview",
@@ -310,7 +431,7 @@
     "Kill-Switch ai_enabled (S54)": {
       "main": [
         [{ "node": "Mask PII & Validate S39", "type": "main", "index": 0 }],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "Set Reason: S54 Kill-Switch", "type": "main", "index": 0 }]
       ]
     },
     "Mask PII & Validate S39": {
@@ -321,13 +442,13 @@
     "S39 Contract Valid?": {
       "main": [
         [{ "node": "VPC LLM Triage Draft", "type": "main", "index": 0 }],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "Set Reason: S39 Failed", "type": "main", "index": 0 }]
       ]
     },
     "VPC LLM Triage Draft": {
       "main": [
         [{ "node": "Validate LLM Output (S34/S62)", "type": "main", "index": 0 }],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "Set Reason: LLM Error", "type": "main", "index": 0 }]
       ]
     },
     "Validate LLM Output (S34/S62)": {
@@ -338,7 +459,7 @@
     "LLM Output Valid?": {
       "main": [
         [{ "node": "Nurse HITL Send-and-Wait (15m)", "type": "main", "index": 0 }],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "Set Reason: LLM Invalid", "type": "main", "index": 0 }]
       ]
     },
     "Nurse HITL Send-and-Wait (15m)": {
@@ -354,23 +475,50 @@
     },
     "Rejected vs SLA Timeout?": {
       "main": [
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }],
+        [{ "node": "Set Reason: HITL Rejected", "type": "main", "index": 0 }],
         [{ "node": "Escalate to Clinical Director (S53)", "type": "main", "index": 0 }]
       ]
     },
     "Commit EHR & S37 Audit Log": {
       "main": [
-        [],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "S37 Audit Log", "type": "main", "index": 0 }],
+        [{ "node": "Set Reason: EHR Failed", "type": "main", "index": 0 }]
       ]
     },
     "Escalate to Clinical Director (S53)": {
       "main": [
-        [],
-        [{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]
+        [{ "node": "S37 Audit Log", "type": "main", "index": 0 }],
+        [{ "node": "Set Reason: Director Failed", "type": "main", "index": 0 }]
       ]
     },
+    "Set Reason: S54 Kill-Switch": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: S39 Failed": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: LLM Error": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: LLM Invalid": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: HITL Rejected": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: EHR Failed": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
+    "Set Reason: Director Failed": {
+      "main": [[{ "node": "Route to Manual Triage Queue (S54)", "type": "main", "index": 0 }]]
+    },
     "Route to Manual Triage Queue (S54)": {
+      "main": [
+        [{ "node": "S37 Audit Log", "type": "main", "index": 0 }],
+        [{ "node": "Dead-Letter PagerDuty Alert (S32)", "type": "main", "index": 0 }]
+      ]
+    },
+    "S37 Audit Log": {
       "main": [
         [],
         [{ "node": "Dead-Letter PagerDuty Alert (S32)", "type": "main", "index": 0 }]

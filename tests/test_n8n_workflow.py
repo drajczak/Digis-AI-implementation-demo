@@ -1,0 +1,49 @@
+"""Structural tests for workflows/patient_alert_triage.n8n.json (stdlib only)."""
+
+import json
+import unittest
+from pathlib import Path
+
+WORKFLOW_PATH = Path(__file__).resolve().parent.parent / "workflows" / "patient_alert_triage.n8n.json"
+
+
+class TestN8nWorkflow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with WORKFLOW_PATH.open("r", encoding="utf-8") as fh:
+            cls.workflow = json.load(fh)
+        cls.nodes_by_name = {node["name"]: node for node in cls.workflow["nodes"]}
+        cls.connections = cls.workflow["connections"]
+
+    def test_send_and_wait_has_double_approval_type(self) -> None:
+        hitl = self.nodes_by_name["Nurse HITL Send-and-Wait (15m)"]
+        approval_type = hitl["parameters"]["approvalOptions"]["values"]["approvalType"]
+        self.assertEqual(approval_type, "double")
+
+    def test_all_continue_error_output_nodes_have_error_connection(self) -> None:
+        for name, node in self.nodes_by_name.items():
+            if node.get("onError") == "continueErrorOutput":
+                main_conns = self.connections.get(name, {}).get("main", [])
+                self.assertGreaterEqual(len(main_conns), 2, f"{name} missing main[1] error output")
+                self.assertTrue(len(main_conns[1]) > 0, f"{name} has empty main[1] error output")
+
+    def test_if_conditions_are_null_safe(self) -> None:
+        for node in self.workflow["nodes"]:
+            if node["type"] == "n8n-nodes-base.if":
+                conditions = node["parameters"]["conditions"]["conditions"]
+                for cond in conditions:
+                    left = cond.get("leftValue", "")
+                    self.assertNotIn("$json.body.", left, f"Unsafe $json.body. in {node['name']}")
+                    self.assertNotIn("$json.data.", left, f"Unsafe $json.data. in {node['name']}")
+
+    def test_manual_queue_and_dead_letter_reference_webhook_for_alert_id(self) -> None:
+        for name in ("Route to Manual Triage Queue (S54)", "Dead-Letter PagerDuty Alert (S32)"):
+            body_expr = self.nodes_by_name[name]["parameters"]["jsonBody"]
+            self.assertIn("$('Patient Alert Webhook')", body_expr, f"{name} missing webhook reference")
+
+    def test_s37_audit_log_node_exists(self) -> None:
+        self.assertIn("S37 Audit Log", self.nodes_by_name)
+
+
+if __name__ == "__main__":
+    unittest.main()

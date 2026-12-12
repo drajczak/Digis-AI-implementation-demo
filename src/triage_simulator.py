@@ -69,8 +69,14 @@ def validate_s39_contract(payload: dict[str, Any]) -> tuple[bool, list[str]]:
     if not isinstance(region, str) or len(region.strip()) != 2 or not region.strip().isalpha():
         errors.append("invalid:region_code")
 
-    if not isinstance(payload.get("timestamp_utc"), str) or not payload["timestamp_utc"].strip():
+    ts_raw = payload.get("timestamp_utc")
+    if not isinstance(ts_raw, str) or not ts_raw.strip():
         errors.append("missing_or_empty:timestamp_utc")
+    else:
+        try:
+            datetime.fromisoformat(ts_raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            errors.append("invalid:timestamp_utc")
 
     vitals = payload.get("vitals")
     if not isinstance(vitals, dict):
@@ -90,14 +96,18 @@ def validate_s39_contract(payload: dict[str, Any]) -> tuple[bool, list[str]]:
 
 
 def _determine_severity(vitals: dict[str, float]) -> str:
-    """Compute baseline clinical severity from validated vitals."""
+    """Compute baseline clinical severity from validated vitals.
+
+    Note: Thresholds are simplified and inspired by NEWS2 for PoC demonstration;
+    they are not clinically validated.
+    """
     spo2 = float(vitals["spo2_pct"])
     hr = float(vitals["heart_rate_bpm"])
     sbp = float(vitals["systolic_bp_mmhg"])
 
     if spo2 < 90.0 or hr > 130.0 or hr < 40.0 or sbp < 85.0 or sbp > 200.0:
         return "CRITICAL"
-    if spo2 < 93.0 or hr > 110.0 or sbp > 170.0:
+    if spo2 < 93.0 or hr > 110.0 or sbp < 90.0 or sbp > 170.0:
         return "HIGH"
     if spo2 < 95.0 or hr > 95.0 or sbp > 145.0:
         return "MEDIUM"
