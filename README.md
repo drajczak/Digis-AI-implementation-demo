@@ -2,7 +2,7 @@
 
 HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU MDR / EU AI Act / HIPAA / GDPR Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
 
-Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution from client discovery to fail-closed production orchestration.
+Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution: **customizing an existing enterprise RPM platform** by plugging into the client's live alert stream and EHR (via **HL7 FHIR** in production) rather than replacing core systems.
 
 ---
 
@@ -11,7 +11,7 @@ Prepared as a **Forward Deployment Strategist / Senior AI Implementation Special
 - **Business Problem:** A global Remote Patient Monitoring (RPM) platform processes `12,000 alerts/month` across 70+ countries (30% with non-English notes), spending `8.5 min/alert` (`1,700 h/month`) on manual translation, EHR cross-checks, and routing.
 - **Solution Architecture (3-Tier Protocol):**
   - **Tier 1 (Foundation):** 12-Pillar Discovery ([01_discovery_and_audit.md](docs/blueprint/01_discovery_and_audit.md)) + AS-IS & TO-BE BPMN 2.0 with `BPMNDI` ([02_process_as_is.bpmn](docs/blueprint/02_process_as_is.bpmn), [03_process_to_be.bpmn](docs/blueprint/03_process_to_be.bpmn)).
-  - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas ([04_canvas_state.json](docs/blueprint/04_canvas_state.json), 33 components `S11–S68` + `Autonomy Dial`), baseline metrics ([05_baseline_record.md](docs/blueprint/05_baseline_record.md)), and Governance Report ([06_governance_report.md](docs/blueprint/06_governance_report.md)).
+  - **Tier 2 (Design):** `Safety-first` 6S Orchestration Canvas ([04_canvas_state.json](docs/blueprint/04_canvas_state.json), 33 components `S11–S68` + `Autonomy Dial`), baseline metrics ([05_baseline_record.md](docs/blueprint/05_baseline_record.md)), Governance Report ([06_governance_report.md](docs/blueprint/06_governance_report.md)), and 14-week MoSCoW Delivery Roadmap ([07_roadmap.md](docs/blueprint/07_roadmap.md)).
   - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 20 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py), [tests/test_n8n_workflow.py](tests/test_n8n_workflow.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
 - **Target / Estimated Impact (McKinsey 5-Level ROI):**
   - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert`, `-70%` on AI-handled alerts; `-60%` overall from `1,700 h` to `~680 h` at `85%` valid `S39` coverage).
