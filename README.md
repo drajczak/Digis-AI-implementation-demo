@@ -15,7 +15,7 @@ Prepared as a **Forward Deployment Strategist / Senior AI Implementation Special
   - **Tier 3 (PoC):** Fail-closed Python simulator ([src/triage_simulator.py](src/triage_simulator.py)) + 20 unit tests ([tests/test_triage_simulator.py](tests/test_triage_simulator.py), [tests/test_n8n_workflow.py](tests/test_n8n_workflow.py)) + `n8n` workflow ([workflows/patient_alert_triage.n8n.json](workflows/patient_alert_triage.n8n.json)).
 - **Target / Estimated Impact (McKinsey 5-Level ROI):**
   - **Capacity Recovered:** `1,020 h/month` of Triage Nurse time (`8.5 min` -> `2.5 min/alert`, `-70%` on AI-handled alerts; `-60%` overall from `1,700 h` to `~680 h` at `85%` valid `S39` coverage).
-  - **Estimated Net Savings (Capacity -> 25% Overtime/Agency Conversion):** `10,325 EUR/month` (`1,020 h × 45 EUR/h × 25% = 11,475 EUR` gross minus `1,150 EUR/month` OpEx) on `24,000 EUR` CapEx (`~2.3 months` payback). Conservative sensitivity (`85% × 88%` nurse acceptance): `~898 h/month`, `~8,950 EUR/month` est. net savings, `~2.7 months` payback. *Capacity recovered is not treated as direct cash.*
+  - **Estimated Net Savings (Capacity -> 25% Overtime/Agency Conversion):** `10,325 EUR/month` (`1,020 h × 45 EUR/h × 25% = 11,475 EUR` gross minus `1,150 EUR/month` OpEx) on `24,000 EUR` Stages 1–2 CapEx (`~2.3 months` payback). Conservative sensitivity (`85% × 88%` nurse acceptance): `~898 h/month`, `~8,950 EUR/month` est. net savings, `~2.7 months` payback. *Capacity recovered is not treated as direct cash.*
 
 ---
 

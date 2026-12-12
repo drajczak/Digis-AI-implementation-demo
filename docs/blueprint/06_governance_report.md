@@ -86,7 +86,7 @@ flowchart TD
 ---
 
 ## 11. Model ROI (McKinsey 5 Poziomów) i Budżet (CapEx / OpEx)
-- **CapEx:** `240 h` × `100 EUR/h` = `24,000 EUR`.
+- **CapEx (Etapy 1–2: Discovery i Pilot):** `240 h` × `100 EUR/h` = `24,000 EUR`.
 - **OpEx:** `1,150 EUR/mies.` (VPC LLM + self-hosted n8n + monitoring).
 - **Capacity Recovered:** `1,020 h/mies.` (stawka operatora `45 EUR/h`).
 - **Hard Cash Net Savings:** `10,325 EUR/mies.` (25% konwersji na uniknięte nadgodziny = `11,475 EUR` − `1,150 EUR` OpEx) → **Payback: `~2.3 miesiąca`**.

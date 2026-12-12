@@ -51,7 +51,7 @@ Global RPM platforms operating across 70+ countries face severe operational fric
 - **On-Call Clinical Director (Escalation Owner):** `110 EUR/h`
 
 ### CapEx & OpEx
-- **CapEx (Implementation):** `240 h` total (`60 h` Discovery & EU AI Act/HIPAA Compliance + `90 h` Integrations, PII Masking & n8n/Python Build + `50 h` Edge-Case & Fail-Closed Testing + `40 h` Governance, BPMN & Docs) × `100 EUR/h` blended rate = **`24,000 EUR`**.
+- **CapEx (Stages 1–2 Discovery, Pilot & Governance):** `240 h` total (`60 h` Discovery & EU AI Act/HIPAA Scoping + `90 h` Integrations, PII Masking & n8n/Python Build + `50 h` Edge-Case & Fail-Closed Testing + `40 h` Governance, BPMN & Docs) × `100 EUR/h` blended rate = **`24,000 EUR`**. *(Stages 3–4 multi-region rollout, clinical NER, and parallel MDR Notified Body certification are scoped separately.)*
 - **OpEx (Monthly):** **`1,150 EUR/month`** (VPC LLM inference, self-hosted n8n infrastructure, drift & log monitoring).
 
 ### 5-Level ROI Breakdown
