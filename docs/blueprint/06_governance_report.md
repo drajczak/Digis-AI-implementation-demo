@@ -13,7 +13,7 @@ Platforma RPM obsługuje `12,000` alertów miesięcznie w ponad 70 krajach (30% 
 ---
 
 ## 2. Podsumowanie Discovery i Audytu (12 Filarów)
-- **EU MDR & EU AI Act:** Klasyfikacja **High-Risk** (oprogramowanie do triażu RPM jako wyrób medyczny EU MDR klasy IIa+ wraz z normami **ISO 14971**, **IEC 62304**, **ISO 13485**; na mocy rozporządzenia **Digital Omnibus (UE) 2026/1744** obowiązującego od 27 lipca 2026 r. termin dla systemów z Załącznika I przesunięto na **2 sierpnia 2028 r.**). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
+- **EU MDR & EU AI Act:** Klasyfikacja **High-Risk** (oprogramowanie do triażu RPM jako wyrób medyczny EU MDR klasy IIa+ wraz z normami **ISO 14971**, **IEC 62304**, **ISO 13485**; na mocy rozporządzenia **Digital Omnibus (UE) 2026/1744** ([EUR-Lex 32026R1744](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R1744)) obowiązującego od 27 lipca 2026 r. termin dla systemów z Załącznika I przesunięto na **2 sierpnia 2028 r.**). Wymaga oceny wpływu, obowiązkowego HITL oraz rejestru decyzji `S37` zgodnego z zasadami rozliczalności **ISO/IEC 42001** (*aligned with*, nie jest to format pliku logów).
 - **RODO/GDPR (pacjenci UE) & HIPAA (pacjenci USA):** PoC stosuje strukturalne maskowanie wzorców (`email`, `MRN`, `11-cyfrowe ID/SSN`, `telefon`, `Patient: <Imię>`); dane pseudonimizowane (`patient_pseudo_id`, parametry życiowe, `region_code`, `timestamp_utc`) pozostają danymi o zdrowiu w rozumieniu **art. 9 RODO** i wymagają regionalnego VPC.
 - **Fail-Closed (`S39` / `S54`):** Brakujące lub `NaN` parametry życiowe oraz wyłącznik `ai_enabled = false` kierują sprawę bezpośrednio do kolejki ręcznej.
 

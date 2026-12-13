@@ -24,3 +24,6 @@ jobs:
         run: |
           python3 -m json.tool docs/blueprint/04_canvas_state.json > /dev/null
           python3 -m json.tool workflows/patient_alert_triage.n8n.json > /dev/null
+
+      - name: Validate 6S Blueprint Canvas (DR & CC Checks)
+        run: python3 tools/validate_canvas.py --canvas docs/blueprint/04_canvas_state.json

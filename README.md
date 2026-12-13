@@ -1,8 +1,12 @@
 # Digis AI Implementation Demo — Multi-Region Patient Alert Triage (RPM)
 
+[![CI](https://github.com/drajczak/Digis-AI-implementation-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/drajczak/Digis-AI-implementation-demo/actions/workflows/ci.yml)
+
 HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU MDR / EU AI Act / HIPAA / GDPR Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
 
 Prepared as a **Forward Deployment Strategist / Senior AI Implementation Specialist** proof-of-work demonstrating end-to-end execution: **customizing an existing enterprise Remote Patient Monitoring (RPM) platform** by plugging into the client's live alert stream and EHR (via **HL7 FHIR** in production) rather than replacing core systems.
+
+> **TL;DR for reviewers:** Triage nurses spend ~1,700 hours/month manually translating foreign-language patient alerts, checking records, and routing escalations. This project uses AI to translate and pre-triage incoming alerts, while a nurse always reviews and approves the draft before anything is written to the EHR—and any missing data, error, or kill-switch toggle fails safe into a manual nurse queue. The repo includes a working n8n workflow, a Python fail-closed simulator, and 20 automated tests. For a quick executive summary, see the [Pitch Deck (PDF)](docs/Digis_AI_Implementation_Pitch_Deck.pdf).
 
 ---
 
@@ -85,7 +89,10 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs all 20 unit tests (12 simula
    - `DEAD_LETTER_PAGERDUTY_ENDPOINT`
 
 ### 3. Blueprint Verification (`5 DR` + `9 CC`)
-The `01`–`06` artifacts and BPMN 2.0 XML files were verified via the **Automated Blueprint Linter** (`validate_canvas.py` from the `ai-implementation-blueprint` skill: `5 DR + 9 CC` checks, `0 errors`) and an internal AI Red-Team subagent audit (`R1–R6`, `0 blockers`).
+The `01`–`07` artifacts and BPMN 2.0 XML files are verified via `tools/validate_canvas.py` (`5 DR + 9 CC` checks, `0 errors`, also run in CI) and an internal AI Red-Team subagent audit (`R1–R6`, `0 blockers`):
+```bash
+python3 tools/validate_canvas.py --canvas docs/blueprint/04_canvas_state.json
+```
 
 ---
 
@@ -95,7 +102,7 @@ The `01`–`06` artifacts and BPMN 2.0 XML files were verified via the **Automat
 - **Simulated External Endpoints & Hosting:** Demo workflow runs on `n8n Cloud` with synthetic payloads (no live PHI); EHR commit, VPC LLM inference, Clinical Director escalation, S37 audit store, and PagerDuty endpoints are parameterized via n8n Variables (`$vars.*` on `n8n Cloud`, or `$env.*` on self-hosted). Production requires self-hosted VPC `n8n` + Python FastAPI.
 - **Secondary SLA & Critical Paging:** Clinical Director 10-min SLA (PT10M) is delegated to the escalation endpoint/PagerDuty; n8n does not re-escalate. In production, `CRITICAL` alerts should trigger parallel immediate paging (`< 2 min`) rather than waiting 15 min in an email queue. If PagerDuty itself is unreachable, the failure is visible only in n8n execution logs.
 - **S37 Actor Identity:** `Build S37 Record` reads `responderEmail`/`userId` if returned by `n8n` `sendAndWait` (falling back to `'system'`), and always records `assigned_reviewer` (`$vars.TRIAGE_NURSE_EMAIL`).
-- **EU MDR & EU AI Act Scope:** Clinical triage software in RPM is treated as **High-Risk** (EU MDR Regulation 2017/745 Class IIa+ alongside **ISO 14971**, **IEC 62304**, **ISO 13485**; under **Digital Omnibus Regulation (EU) 2026/1744**, in force 27 July 2026, Annex I medical-device AI obligations apply from **2 August 2028**). HIPAA applies to US patient cohorts; GDPR applies to EU cohorts.
+- **EU MDR & EU AI Act Scope:** Clinical triage software in RPM is treated as **High-Risk** (EU MDR Regulation 2017/745 Class IIa+ alongside **ISO 14971**, **IEC 62304**, **ISO 13485**; under **Digital Omnibus Regulation (EU) 2026/1744** ([EUR-Lex 32026R1744](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R1744)), in force 27 July 2026, Annex I medical-device AI obligations apply from **2 August 2028**). HIPAA applies to US patient cohorts; GDPR applies to EU cohorts.
 
 ---
 

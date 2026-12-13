@@ -16,7 +16,7 @@ Global RPM platforms operating across 70+ countries face severe operational fric
 
 ---
 
-## 2. 12 Pillars of AI Discovery (Phase 0)
+## 2. 12 Pillars of AI Discovery (Stage 1)
 
 | # | Pillar | Findings & Architectural Decision |
 |---|---|---|
@@ -27,7 +27,7 @@ Global RPM platforms operating across 70+ countries face severe operational fric
 | 5 | **Error Tolerance & Cost of Mistake** | **Zero tolerance** for silent drops or autonomous clinical decisions. A missed critical alert carries severe patient safety, legal, and reputational risk. |
 | 6 | **Human-in-the-Loop (HITL)** | **Mandatory blocking HITL (`userTask`)** before any EHR write or care-team dispatch. Timeout (`PT15M`) escalates to On-Call Clinical Director (`S53`), never silent rejection. |
 | 7 | **Integrations & Protocols** | Webhook ingestion → Structured PII/PHI Masker (Python simulator in PoC / JS Code node in `n8n`) → VPC LLM Triage + Deterministic Severity Floor → `n8n` `Send-and-Wait` HITL → EHR REST API / S37 Audit Log / Dead-Letter PagerDuty. |
-| 8 | **Legal & Regulatory (EU AI Act, MDR, HIPAA, GDPR)** | **EU MDR & EU AI Act: High-Risk** (clinical triage software falls under EU MDR Regulation 2017/745 Class IIa+ alongside **ISO 14971**, **IEC 62304**, and **ISO 13485**; under **Digital Omnibus Regulation (EU) 2026/1744**, in force 27 July 2026, Annex I medical-device AI obligations apply from **2 August 2028**). **GDPR/RODO (EU cohorts) & HIPAA (US cohorts):** PoC uses structured-pattern masking (`email`, `MRN`, `11-digit/SSN`, `phone`, `Patient: <Name>`); addresses and unprefixed names are not masked in PoC, and pseudonymized payloads (`patient_pseudo_id`, vitals, `region_code`, `timestamp_utc`) remain personal health data under **GDPR Art. 9**. Decision log `S37` is **aligned with ISO/IEC 42001 accountability principles** (not a log file format). |
+| 8 | **Legal & Regulatory (EU AI Act, MDR, HIPAA, GDPR)** | **EU MDR & EU AI Act: High-Risk** (clinical triage software falls under EU MDR Regulation 2017/745 Class IIa+ alongside **ISO 14971**, **IEC 62304**, and **ISO 13485**; under **Digital Omnibus Regulation (EU) 2026/1744** ([EUR-Lex 32026R1744](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R1744)), in force 27 July 2026, Annex I medical-device AI obligations apply from **2 August 2028**). **GDPR/RODO (EU cohorts) & HIPAA (US cohorts):** PoC uses structured-pattern masking (`email`, `MRN`, `11-digit/SSN`, `phone`, `Patient: <Name>`); addresses and unprefixed names are not masked in PoC, and pseudonymized payloads (`patient_pseudo_id`, vitals, `region_code`, `timestamp_utc`) remain personal health data under **GDPR Art. 9**. Decision log `S37` is **aligned with ISO/IEC 42001 accountability principles** (not a log file format). |
 | 9 | **Organizational Readiness** | Triage nurses retain final clinical judgment; AI removes repetitive translation and formatting while preserving clinical pattern-recognition skills (`S14`). |
 | 10 | **Architecture & Data Residency** | Demo runs on `n8n Cloud` (PoC with synthetic payloads, no live PHI); production requires regional VPC deployment (EU / US data residency), zero third-party LLM training retention, and self-hosted `n8n` + Python FastAPI microservice. |
 | 11 | **Fail-Safe & Kill-Switch (`S54`)** | Global operator env flag (`AI_ENABLED = false`) + `S39` fail-closed contract validation route all traffic directly to the Manual Triage Queue (`PAUSE` state). |
