@@ -1,6 +1,6 @@
 # Digis AI Implementation Demo — Multi-Region Patient Alert Triage (RPM)
 
-[![CI](https://github.com/drajczak/Digis-AI-implementation-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/drajczak/Digis-AI-implementation-demo/actions/workflows/ci.yml)
+[![CI](https://github.com/drajczak/rpm-alert-triage-hitl-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/drajczak/rpm-alert-triage-hitl-demo/actions/workflows/ci.yml)
 
 HealthTech AI Implementation Blueprint (BPMN 2.0, 6S Governance, EU MDR / EU AI Act / HIPAA / GDPR Discovery) + working `n8n` & Python PoC for multi-region Patient Alert Triage.
 
