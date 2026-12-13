@@ -1,0 +1,16 @@
+# 08 — Red-Team Review Record (`R1–R6`)
+
+- **Audit Date:** 2026-12-12 (Phase 3.5 isolated read-only subagent audit)
+- **Overall Verdict:** `PASS` (`0 blockers`)
+- **Scope:** Blueprint artifacts (`01_discovery_and_audit.md` through `06_governance_report.md`), BPMN 2.0 XML (`02_process_as_is.bpmn`, `03_process_to_be.bpmn`), and `04_canvas_state.json`, followed by Tier-3 (`n8n` + Python) and documentation hardening commits on 2026-12-12 and 2026-12-13.
+
+## Check Summary (`R1–R6`)
+
+| ID | What Was Checked | Result & Resolution |
+|---|---|---|
+| **R1** | Cross-document math parity (capacity vs. hard cash savings, CapEx, payback, volumes, AHT, SLAs, and hourly rates across `01`–`06` and `README.md`). | **PASS** — All metrics matched (`12,000 alerts/mo`, `85%` AI / `15%` fallback, `8.5 -> 2.5 min`, `1,020 h/mo` capacity vs. `10,325 EUR/mo` net savings, `24,000 EUR` CapEx, `2.3 mo` payback). Pilot CapEx scope and conservative ROI sensitivity (`898 h/mo`, `8,950 EUR/mo`, `2.7 mo`) were further clarified in `c2308aa` and `693d4c2`. |
+| **R2** | Claims vs. implementation reality (no overclaiming on PII masking, fail-closed `S39` input contract, and `S37` audit logging). | **PASS (with warning, fixed)** — `S63_expert_review` vs. `Flow_TOBE_12` wording and `S54` kill-switch details were aligned in `04_canvas_state.json` before initial commit `10a8946`; structured-pattern PII/PHI scope and `S39` fail-closed guards were hardened in `dc36948`, `6f03087`, and `c2308aa`. |
+| **R3** | Compliance and methodology precision (EU AI Act high-risk timeline, EU MDR Class IIa+, HIPAA/GDPR scope, ISO/IEC 42001 phrasing, Bornet 6S & McKinsey ROI attribution). | **PASS** — Verified `High-Risk` classification, `aligned with ISO/IEC 42001` phrasing, and framework attributions; Digital Omnibus Regulation (EU) 2026/1744 (`27 July 2026` in force, `2 August 2028` Annex I application), MDR norms (`ISO 14971`, `IEC 62304`, `ISO 13485`), and EUR-Lex links were added in `c2308aa` and `74776cc`. |
+| **R4** | Consistency across BPMN 2.0 (`03_process_to_be.bpmn`), Mermaid TO-BE flow, and 6S canvas (`S51–S54` triggers, `PT15M` SLA escalation, two separate human lanes). | **PASS (with warnings, fixed)** — Confirmed `Lane_Triage_Nurse` and `Lane_Clinical_Director` separation (the `validate_canvas.py` lane-keyword warning was a false positive on English lane names) and aligned `S63` / `S54` in `10a8946`. |
+| **R5** | Tier-3 `n8n` workflow and Python PoC logic (blocking `Send-and-Wait` HITL + `IF` branching, fail-closed `S39`/`S54`, Unicode PII regex order, `S37` audit on all paths, error outputs). | **N/A at Phase 3.5 -> Hardened in Tier-3** — Skipped during pre-implementation blueprint audit (before Tier-3 existed); subsequently implemented and hardened across `10a8946`, `dc36948`, `d8bc324`, `6f03087`, `258a1fd`, `c2308aa`, and `7cd54c8` (verified by 20 unit/workflow tests). |
+| **R6** | Repository, CI, documentation, and pitch deck hygiene (`main` branch, CI workflow, `README.md` sections, `Known Limitations`, deck parity). | **PASS (with warning, fixed)** — Missing `README.md` warning from Phase 3.5 was resolved in `10a8946`; CI (`ci.yml`), `tools/validate_canvas.py`, and pitch deck alignment were completed in `dc36948`, `a9ff7ce`, and `74776cc`. |
